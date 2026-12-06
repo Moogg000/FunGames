@@ -204,5 +204,19 @@ window.FUN_GAMES = [
         return FunGamesUI.formatClock(v.value) + ' · ' + v.name;
       }
     }
+  },  {
+    id: 'sokoban',
+    title: '推箱子',
+    description: '六个关卡：推箱到目标点，求解器支持提示与一键演示。',
+    icon: '📦',
+    href: 'games/sokoban.html',
+    tags: ['益智', '经典', '逻辑', '关卡'],
+    best: {
+      key: 'sokoban:maxLevel',
+      label: '最远关卡',
+      format: function (v) {
+        return '第 ' + Number(v) + ' 关';
+      }
+    }
   }
 ];

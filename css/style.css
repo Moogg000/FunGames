@@ -1518,6 +1518,76 @@ code {
   font-size: 1rem;
 }
 /* ==========================================================================
+   Maze
+   ========================================================================== */
+
+.mz {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+}
+
+.mz .panel {
+  width: min(100%, 440px);
+}
+
+.mz__stage {
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.mz__board-wrap {
+  width: 100%;
+  overflow: auto;
+  padding: 4px 2px 10px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mz__canvas {
+  display: block;
+  width: min(100%, 440px);
+  /* 外框由 .mz__stage 居中，但画布在 wrap 里是块级元素，需要自己水平居中 */
+  margin: 0 auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+  background: var(--surface);
+  touch-action: none;
+  outline: none;
+}
+
+.mz__canvas:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+/* 屏幕方向盘（十字布局） */
+.mz__pad {
+  display: grid;
+  grid-template-columns: repeat(3, 52px);
+  grid-template-rows: repeat(2, 52px);
+  gap: 6px;
+  justify-content: center;
+}
+
+.mz__pad-up { grid-column: 2; grid-row: 1; }
+.mz__pad-left { grid-column: 1; grid-row: 2; }
+.mz__pad-down { grid-column: 2; grid-row: 2; }
+.mz__pad-right { grid-column: 3; grid-row: 2; }
+
+.mz__pad-btn {
+  width: 52px;
+  height: 52px;
+  min-width: 52px;
+  padding: 0;
+  font-size: 1rem;
+}
+/* ==========================================================================
    Sudoku
    ========================================================================== */
 

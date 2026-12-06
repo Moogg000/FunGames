@@ -218,5 +218,31 @@ window.FUN_GAMES = [
         return '第 ' + Number(v) + ' 关';
       }
     }
+  },  {
+    id: 'maze',
+    title: '迷宫',
+    description: '三档规模：20×20 / 30×30 / 30×30 进阶，随机主路生成。',
+    icon: '🌀',
+    href: 'games/maze.html',
+    tags: ['益智', '经典', '迷宫'],
+    best: {
+      label: '最快通关',
+      lowerIsBetter: true,
+      // 三个规模的用时不可比，首页卡片展示「各难度里最快的一次 + 它是哪一档」。
+      read: function () {
+        var names = { easy: '简单 20×20', medium: '中等 30×30', hard: '困难 30×30' };
+        var best = null;
+        ['easy', 'medium', 'hard'].forEach(function (id) {
+          var value = FunGamesStorage.get('maze:best:' + id, null);
+          if (typeof value === 'number' && (best === null || value < best.value)) {
+            best = { value: value, name: names[id] };
+          }
+        });
+        return best;
+      },
+      format: function (v) {
+        return FunGamesUI.formatClock(v.value) + ' · ' + v.name;
+      }
+    }
   }
 ];

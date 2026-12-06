@@ -177,5 +177,32 @@ window.FUN_GAMES = [
         return Number(v).toLocaleString('zh-CN');
       }
     }
+  },
+  {
+    id: 'sudoku',
+    title: '数独',
+    description: '三档难度：4×4 入门、9×9 标准与进阶，每局必可解。',
+    icon: '🔢',
+    href: 'games/sudoku.html',
+    tags: ['逻辑', '经典', '数字', '益智'],
+    best: {
+      label: '最短用时',
+      lowerIsBetter: true,
+      // 三档难度的用时不可比，首页卡片展示「各难度里最快的一成绩 + 它是哪一档」。
+      read: function () {
+        var names = { easy: '简单 4×4', medium: '中等 9×9', hard: '困难 9×9' };
+        var best = null;
+        ['easy', 'medium', 'hard'].forEach(function (id) {
+          var value = FunGamesStorage.get('sudoku:best:' + id, null);
+          if (typeof value === 'number' && (best === null || value < best.value)) {
+            best = { value: value, name: names[id] };
+          }
+        });
+        return best;
+      },
+      format: function (v) {
+        return FunGamesUI.formatClock(v.value) + ' · ' + v.name;
+      }
+    }
   }
 ];

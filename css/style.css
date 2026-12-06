@@ -1382,6 +1382,149 @@ code {
 }
 
 /* ==========================================================================
+   Sudoku
+   ========================================================================== */
+
+.sdk {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+}
+
+.sdk .panel {
+  width: min(100%, 440px);
+}
+
+.sdk__stage {
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.sdk__board-wrap {
+  width: 100%;
+  overflow: auto;
+  padding: 4px 2px 10px;
+  -webkit-overflow-scrolling: touch;
+}
+.sdk__board {
+  display: grid;
+  grid-template-columns: repeat(var(--n), 1fr);
+  width: min(100%, 440px);
+  aspect-ratio: 1 / 1;
+  margin: 0 auto;
+  background: var(--surface-2);
+  border: 2px solid var(--text-dim);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+  touch-action: manipulation;
+  user-select: none;
+  outline: none;
+}
+
+.sdk__board:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.sdk__cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: calc(min(100vw, 440px) / var(--n) * 0.5);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+/* 外缘由棋盘边框负责，内部格线更细；宫之间加粗分隔线 */
+.sdk__cell--nobr { border-right: 0; }
+.sdk__cell--nobb { border-bottom: 0; }
+.sdk__cell--boxr { border-right: 2px solid var(--text-dim); }
+.sdk__cell--boxb { border-bottom: 2px solid var(--text-dim); }
+
+.sdk__cell--given {
+  color: var(--text);
+  font-weight: 800;
+}
+.sdk__cell--user { color: var(--accent); }
+
+.sdk__cell--related { background: var(--accent-soft); }
+
+.sdk__cell--same {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.sdk__cell--selected {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.sdk__cell--error {
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+  color: var(--danger);
+}
+
+.sdk__cell--hint {
+  box-shadow: inset 0 0 0 2px var(--warning);
+}
+/* 候选数（笔记）：小字平铺在空格里 */
+.sdk__notes {
+  display: grid;
+  grid-template-columns: repeat(var(--note-cols), 1fr);
+  width: 100%;
+  height: 100%;
+  padding: 2px;
+  box-sizing: border-box;
+  font-size: calc(min(100vw, 440px) / var(--n) * 0.19);
+  font-weight: 600;
+  line-height: 1;
+  color: var(--text-dim);
+}
+
+.sdk__notes span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sdk__pad {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 440px;
+}
+
+.sdk__pad-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 10px;
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 「笔记」开关按钮的按下态 */
+.btn[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+/* ==========================================================================
    Breakout
    ========================================================================== */
 

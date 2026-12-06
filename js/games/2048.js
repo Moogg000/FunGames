@@ -14,6 +14,7 @@
 
   var Storage = global.FunGamesStorage;
   var UI = global.FunGamesUI;
+  var AI = global.AI2048;
 
   var SIZE = 4;
   var STATE_KEY = '2048:state';
@@ -35,14 +36,51 @@
   /* ---------- DOM ---------- */
 
   var scoreEl = UI.el('strong', { text: '0' });
+  var statusEl = UI.el('p', { class: 'panel__hint', 'aria-live': 'polite' });
+
+  /* AI 演示：三档速度对应不同的搜索时间预算与步间隔 */
+  var DEMO_SPEEDS = {
+    slow: { label: '慢', timeLimit: 260, maxDepth: 10, delay: 300 },
+    mid:  { label: '中', timeLimit: 90,  maxDepth: 8,  delay: 120 },
+    fast: { label: '快', timeLimit: 25,  maxDepth: 6,  delay: 40 }
+  };
+
+  var demoBtn = UI.el('button', {
+    class: 'btn', type: 'button', text: '▶ 演示'
+  });
+  demoBtn.addEventListener('click', function () {
+    if (demoMode) finishDemo(true);
+    else startDemo();
+  });
+
+  var speedButtons = {};
+  var speedRow = UI.el('div', { class: 'segmented', role: 'group', 'aria-label': '演示速度' });
+  ['slow', 'mid', 'fast'].forEach(function (id) {
+    var b = UI.el('button', {
+      class: 'segmented__btn', type: 'button',
+      'aria-pressed': id === 'mid' ? 'true' : 'false',
+      text: DEMO_SPEEDS[id].label
+    });
+    b.addEventListener('click', function () {
+      demoSpeed = id;
+      Object.keys(speedButtons).forEach(function (k) {
+        speedButtons[k].setAttribute('aria-pressed', k === id ? 'true' : 'false');
+      });
+    });
+    speedButtons[id] = b;
+    speedRow.appendChild(b);
+  });
+
   var panel = UI.el('section', { class: 'panel' }, [
     UI.el('div', { class: 'g2048__score-row' }, [
       UI.el('div', { class: 'stat' }, ['分数 ', scoreEl])
     ]),
+    UI.el('div', { class: 'stat-row' }, [demoBtn, speedRow]),
     UI.el('p', { class: 'panel__hint' }, [
       '使用方向键、滑动或屏幕上的方向按钮。' +
       '相同数字的方块相撞时会合并成一个。'
-    ])
+    ]),
+    statusEl
   ]);
 
   var bgGrid = UI.el('div', { class: 'g2048__bg', 'aria-hidden': 'true' });
@@ -88,12 +126,17 @@
   var over = false;
   var won = false;
   var keepPlaying = false;
+  var demoMode = false;
+  var demoTainted = false;
+  var demoTimer = null;
+  var demoSpeed = 'mid';
   var cell = 80;
   var gap = 10;
 
   /* ---------- Persistence ---------- */
 
   function save() {
+    if (demoMode) return;   // 演示局不落盘，避免覆盖玩家真实进度
     Storage.set(STATE_KEY, {
       tiles: tiles.filter(function (t) {
         return !t.dead;
@@ -104,7 +147,8 @@
       score: score,
       over: over,
       won: won,
-      keepPlaying: keepPlaying
+      keepPlaying: keepPlaying,
+      demoTainted: demoTainted
     });
   }
 
@@ -128,6 +172,7 @@
     over = !!data.over;
     won = !!data.won;
     keepPlaying = !!data.keepPlaying;
+    demoTainted = !!data.demoTainted;
     return tiles.length > 0;
   }
 
@@ -225,6 +270,8 @@
 
   function updateScores() {
     scoreEl.textContent = score.toLocaleString('zh-CN');
+    // 演示期间 / 演示之后的本局都不计入最高分（页面徽章保持玩家真实纪录）
+    if (demoMode || demoTainted) return;
     // A score of 0 is not a record worth keeping; it keeps the badge at "—"
     // until the player actually scores.
     if (score > 0) {
@@ -235,6 +282,11 @@
   }
 
   /* ---------- Game flow ---------- */
+
+  function newGame() {
+    demoTainted = false;
+    reset();
+  }
 
   function reset() {
     tiles = [];
@@ -253,6 +305,81 @@
     render();
     updateScores();
     save();
+  }
+
+  /* ---------- AI 演示 ---------- */
+
+  function maxTileValue() {
+    var m = 0;
+    tiles.forEach(function (t) {
+      if (!t.dead && t.value > m) m = t.value;
+    });
+    return m;
+  }
+
+  function setStatus(text) {
+    statusEl.textContent = text || '';
+  }
+
+  function stopDemoTimer() {
+    if (demoTimer !== null) {
+      clearTimeout(demoTimer);
+      demoTimer = null;
+    }
+  }
+
+  function startDemo() {
+    if (demoMode) return;
+    stopDemoTimer();
+    demoMode = true;
+    demoTainted = true;
+    reset();                       // 新棋盘；save / setBest 在演示模式下自动失效
+    demoBtn.textContent = '⏹ 停止';
+    setStatus('AI 演示中…（不计入最高分）');
+    scheduleDemo(60);
+  }
+
+  function scheduleDemo(delay) {
+    stopDemoTimer();
+    demoTimer = setTimeout(demoStep, delay);
+  }
+
+  function demoStep() {
+    if (!demoMode) return;
+    var cfg = DEMO_SPEEDS[demoSpeed] || DEMO_SPEEDS.mid;
+    var values = new Array(16).fill(0);
+    tiles.forEach(function (t) {
+      if (!t.dead) values[t.row * 4 + t.col] = t.value;
+    });
+    var dir = AI.bestMove(values, { timeLimit: cfg.timeLimit, maxDepth: cfg.maxDepth });
+    if (!dir) { finishDemo(false); return; }
+    performMove(dir);
+    if (over) { finishDemo(false); return; }
+    setStatus('AI 演示中… 分数 ' + score.toLocaleString('zh-CN') +
+      ' · 最大 ' + maxTileValue());
+    scheduleDemo(cfg.delay);
+  }
+
+  function finishDemo(stopped) {
+    stopDemoTimer();
+    demoMode = false;
+    keepPlaying = true;            // 演示可能已过 2048，不再弹里程碑遮罩
+    demoBtn.textContent = '▶ 演示';
+    if (over) {
+      showOverlay({
+        icon: '🤖',
+        title: '演示结束',
+        text: '最终得分 ' + score.toLocaleString('zh-CN') + ' · 最大方块 ' + maxTileValue() +
+          '。演示局不计入最高分，也不保存。',
+        actionLabel: '再来一局',
+        onAction: newGame
+      });
+      setStatus('演示结束');
+    } else {
+      hideOverlay();
+      save();                      // 中途停止：把当前局面交给玩家继续
+      setStatus(stopped ? '已停止演示，当前局面可继续手动操作' : '演示结束');
+    }
   }
 
   function spawnRandom() {
@@ -282,7 +409,11 @@
   }
 
   function move(dir) {
-    if (over) return;
+    if (over || demoMode) return;
+    performMove(dir);
+  }
+
+  function performMove(dir) {
 
     var vector = { up: [-1, 0], down: [1, 0], left: [0, -1], right: [0, 1] }[dir];
     if (!vector) return;
@@ -382,31 +513,33 @@
     updateScores();
     save();
 
-    if (won && !keepPlaying) {
-      showOverlay({
-        icon: '🏆',
-        title: '你拼出了 2048！',
-        text: '干得漂亮！可以继续挑战更高分，也可以重新开始。',
-        actionLabel: '继续挑战',
-        onAction: function () {
-          keepPlaying = true;
-          hideOverlay();
-          save();
-        },
-        secondaryLabel: '新游戏',
-        onSecondary: reset
-      });
-    } else if (!movesAvailable()) {
-      over = true;
-      save();
-      showOverlay({
-        icon: '😵',
-        title: '无路可走了',
-        text: '最终得分：' + score.toLocaleString('zh-CN') + '。',
-        actionLabel: '再来一局',
-        danger: true,
-        onAction: reset
-      });
+    if (!demoMode) {
+      if (won && !keepPlaying) {
+        showOverlay({
+          icon: '🏆',
+          title: '你拼出了 2048！',
+          text: '干得漂亮！可以继续挑战更高分，也可以重新开始。',
+          actionLabel: '继续挑战',
+          onAction: function () {
+            keepPlaying = true;
+            hideOverlay();
+            save();
+          },
+          secondaryLabel: '新游戏',
+          onSecondary: newGame
+        });
+      } else if (!movesAvailable()) {
+        over = true;
+        save();
+        showOverlay({
+          icon: '😵',
+          title: '无路可走了',
+          text: '最终得分：' + score.toLocaleString('zh-CN') + '。',
+          actionLabel: '再来一局',
+          danger: true,
+          onAction: newGame
+        });
+      }
     }
   }
 
@@ -506,7 +639,13 @@
   }
   global.addEventListener('resize', render);
 
-  page.onNewGame(reset);
+  page.onNewGame(function () {
+    stopDemoTimer();
+    demoMode = false;
+    demoTainted = false;
+    demoBtn.textContent = '▶ 演示';
+    reset();
+  });
 
   /* ---------- Boot ---------- */
 
@@ -515,7 +654,8 @@
   } else {
     hideOverlay();
     render();
-    updateScores();
+    scoreEl.textContent = score.toLocaleString('zh-CN');
+    page.renderBest(page.getBest());
 
     if (over) {
       showOverlay({
@@ -524,7 +664,7 @@
         text: '最终得分：' + score.toLocaleString('zh-CN') + '。',
         actionLabel: '再来一局',
         danger: true,
-        onAction: reset
+        onAction: newGame
       });
     }
   }

@@ -569,6 +569,7 @@
     }
     // 演示会代替玩家走，等同于用了提示：不计入最佳
     state.usedHint = true;
+    saveState();   // 立即落盘“用过演示”，避免启动瞬间退出造成标记丢失
     state.demo.active = true;
     state.demo.path = path;
     state.demo.index = 1;
@@ -587,6 +588,7 @@
     state.demo.path = [];
     state.demo.index = 0;
     demoBtn.textContent = '▶ 演示';
+    saveState();   // 停止演示时保存当前位置与“用过演示”标记
   }
 
   function demoStep() {

@@ -53,10 +53,10 @@ window.FUN_GAMES = [
   {
     id: '2048',
     title: '2048',
-    description: '滑动方块、合并数字，挑战 2048。',
+    description: '滑动方块、合并数字，挑战 2048；内置 expectimax AI 演示。',
     icon: '🔢',
     href: 'games/2048.html',
-    tags: ['益智', '数字', '经典'],
+    tags: ['益智', '数字', '经典', 'AI'],
     best: {
       key: '2048:best',
       label: '最高分数',

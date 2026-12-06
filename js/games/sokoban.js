@@ -416,12 +416,13 @@
     state.startedAt = 0;
     state.over = false;
     state.paused = false;
+    var tainted = state.usedHint;   // 进入新关前记录：本关是否用过提示 / 演示
     state.usedHint = false;
     state.hintPush = null;
     pauseBtn.textContent = '⏸ 暂停';
 
     var reached = index + 1;
-    if (reached > state.maxLevel) {
+    if (!tainted && reached > state.maxLevel) {
       state.maxLevel = reached;
       page.setBest(reached);
     }
@@ -496,19 +497,23 @@
 
   function allCleared() {
     Storage.remove(SAVE_KEY);
-    state.cleared = (Storage.get(CLEAR_KEY, 0) | 0) + 1;
-    Storage.set(CLEAR_KEY, state.cleared);
+    var counted = !state.usedHint;   // 用过提示 / 演示的通关不计入通关次数与最远关卡
     var reached = LEVELS.length;
-    if (reached > state.maxLevel) {
-      state.maxLevel = reached;
-      page.setBest(reached);
+    if (counted) {
+      state.cleared = (Storage.get(CLEAR_KEY, 0) | 0) + 1;
+      Storage.set(CLEAR_KEY, state.cleared);
+      if (reached > state.maxLevel) {
+        state.maxLevel = reached;
+        page.setBest(reached);
+      }
     }
     paint();
     showOverlay({
       icon: '🏆',
       title: '通关！',
-      text: '六关全部完成 · 最后一关步数 ' + state.moves +
-        ' · 累计通关 ' + state.cleared + ' 次',
+      text: '六关全部完成 · 最后一关步数 ' + state.moves + (counted
+        ? ' · 累计通关 ' + state.cleared + ' 次'
+        : ' · 本局使用提示 / 演示，未计入通关次数与最远关卡'),
       actionLabel: '再来一轮',
       onAction: resetGame
     });
@@ -649,6 +654,7 @@
     state.demo.pushes = [];
     state.demo.index = 0;
     demoBtn.textContent = '▶ 演示';
+    saveState();   // 立即落盘：位置 + “用过演示”标记
   }
 
   function demoStep() {

@@ -134,6 +134,12 @@
 
   /* ---------- 页面框架 ---------- */
 
+  
+  /*
+   * 统一终局 UI：游戏只调用 showOverlay(...)。
+   * - 终局（胜/负/通关/平局）显示在底部结算面板，棋盘完整可见，可截图。
+   * - 暂停等中间态显示为居中 overlay；Escape / 点击遮罩可关闭。
+   */
   var page = UI.createPage({
     title: '推箱子',
     subtitle: '把所有箱子推到目标点',
@@ -146,7 +152,14 @@
         return '第 ' + Number(v) + ' 关';
       }
     }
-  });
+  })
+
+  function showOverlay(options) { page.showModal(options); }
+  function hideOverlay() { page.hideModal(); }
+  function __openPauseOverlay() {
+    if (page.isPauseModalOpen()) { page.closePauseModal(); return; }
+    page.showPauseModal({ icon: '⏸️', title: '已暂停', text: '按 P 或点击「继续」回到游戏。', actionLabel: '继续', onAction: page.closePauseModal });
+  };
 
   var timeEl = UI.el('strong', { text: '0:00.0' });
   var levelEl = UI.el('strong', { text: '1' });
@@ -165,7 +178,7 @@
   var pauseBtn = UI.el('button', {
     class: 'btn btn--ghost', type: 'button', text: '⏸ 暂停'
   });
-  pauseBtn.addEventListener('click', function () { setPaused(!state.paused); });
+  pauseBtn.addEventListener('click', __openPauseOverlay);
 
   var replayBtn = UI.el('button', {
     class: 'btn btn--ghost', type: 'button', text: '↺ 重玩'
@@ -223,10 +236,8 @@
     btn.addEventListener('click', function () { tryMove(item.dir); });
     pad.appendChild(btn);
   });
-
-  var overlay = UI.el('div', { class: 'overlay', hidden: 'hidden' });
-  var boardWrap = UI.el('div', { class: 'skb__board-wrap' }, [board]);
-  var stage = UI.el('div', { class: 'skb__stage' }, [boardWrap, pad, overlay]);
+var boardWrap = UI.el('div', { class: 'skb__board-wrap' }, [board]);
+  var stage = UI.el('div', { class: 'skb__stage' }, [boardWrap, pad]);
   var gameArea = UI.el('div', { class: 'skb' }, [panel, stage]);
   page.main.appendChild(gameArea);
   document.getElementById('app').appendChild(page.root);
@@ -344,17 +355,10 @@
     if (state.paused === paused) return;
     state.paused = paused;
     pauseBtn.textContent = paused ? '▶ 继续' : '⏸ 暂停';
-
     if (paused) {
       stopDemo();
       pauseTimer();
-      showOverlay({
-        icon: '⏸️',
-        title: '已暂停',
-        text: '计时已停止。按 P 或点击「继续」回到游戏。',
-        actionLabel: '继续',
-        onAction: function () { setPaused(false); }
-      });
+      __openPauseOverlay();
     } else {
       hideOverlay();
       resumeTimer();
@@ -362,35 +366,8 @@
   }
 
   /* ---------- 状态栏 / 遮罩 ---------- */
-
   function setStatus(text) {
     statusEl.textContent = text || '';
-  }
-
-  function showOverlay(options) {
-    overlay.innerHTML = '';
-    overlay.hidden = false;
-
-    var primary = UI.el('button', {
-      class: 'btn' + (options.danger ? ' btn--danger' : ''),
-      type: 'button',
-      text: options.actionLabel || '继续'
-    });
-    primary.addEventListener('click', function () {
-      if (options.onAction) options.onAction();
-    });
-
-    overlay.appendChild(UI.el('div', {
-      class: 'overlay__icon', 'aria-hidden': 'true', text: options.icon || '🎯'
-    }));
-    overlay.appendChild(UI.el('h2', { class: 'overlay__title', text: options.title || '' }));
-    overlay.appendChild(UI.el('p', { class: 'overlay__text', text: options.text || '' }));
-    overlay.appendChild(UI.el('div', { class: 'overlay__actions' }, [primary]));
-  }
-
-  function hideOverlay() {
-    overlay.hidden = true;
-    overlay.innerHTML = '';
   }
 
   /* ---------- 关卡流程 ---------- */
@@ -511,6 +488,7 @@
     showOverlay({
       icon: '🏆',
       title: '通关！',
+      hint: '通关画面保持完整，可直接截图。',
       text: '六关全部完成 · 最后一关步数 ' + state.moves + (counted
         ? ' · 累计通关 ' + state.cleared + ' 次'
         : ' · 本局使用提示 / 演示，未计入通关次数与最远关卡'),

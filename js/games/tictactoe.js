@@ -57,6 +57,12 @@
     locked: false
   };
 
+  
+  /*
+   * 统一终局 UI：游戏只调用 showOverlay(...)。
+   * - 终局（胜/负/通关/平局）显示在底部结算面板，棋盘完整可见，可截图。
+   * - 暂停等中间态显示为居中 overlay；Escape / 点击遮罩可关闭。
+   */
   var page = UI.createPage({
     title: '井字棋',
     subtitle: '三子连线，和 AI 对弈',
@@ -68,7 +74,14 @@
         return v + ' 场';
       }
     }
-  });
+  })
+
+  function showOverlay(options) { page.showModal(options); }
+  function hideOverlay() { page.hideModal(); }
+  function __openPauseOverlay() {
+    if (page.isPauseModalOpen()) { page.closePauseModal(); return; }
+    page.showPauseModal({ icon: '⏸️', title: '已暂停', text: '按 P 或点击「继续」回到游戏。', actionLabel: '继续', onAction: page.closePauseModal });
+  };
 
   /* ---------- DOM ---------- */
 
@@ -118,9 +131,7 @@
     board.appendChild(cell);
     cells.push(cell);
   }
-
-  var overlay = UI.el('div', { class: 'overlay', hidden: 'hidden' });
-  var stage = UI.el('div', { class: 'ttt__stage' }, [board, overlay]);
+var stage = UI.el('div', { class: 'ttt__stage' }, [board]);
   var gameArea = UI.el('div', { class: 'ttt' }, [panel, stage]);
   page.main.appendChild(gameArea);
   document.getElementById('app').appendChild(page.root);
@@ -381,6 +392,7 @@
       };
     }
 
+    options.hint = '棋盘保持完整，可直接截图。';
     options.actionLabel = '再来一局';
     options.onAction = reset;
     showOverlay(options);
@@ -467,35 +479,6 @@
   }
 
   /* ---------- 遮罩 ---------- */
-
-  function showOverlay(options) {
-    overlay.innerHTML = '';
-    overlay.hidden = false;
-
-    var primary = UI.el('button', {
-      class: 'btn' + (options.danger ? ' btn--danger' : ''),
-      type: 'button',
-      text: options.actionLabel || '再来一局'
-    });
-    primary.addEventListener('click', function () {
-      if (options.onAction) options.onAction();
-    });
-
-    overlay.appendChild(UI.el('div', {
-      class: 'overlay__icon',
-      'aria-hidden': 'true',
-      text: options.icon || '🎯'
-    }));
-    overlay.appendChild(UI.el('h2', { class: 'overlay__title', text: options.title || '' }));
-    overlay.appendChild(UI.el('p', { class: 'overlay__text', text: options.text || '' }));
-    overlay.appendChild(UI.el('div', { class: 'overlay__actions' }, [primary]));
-  }
-
-  function hideOverlay() {
-    overlay.hidden = true;
-    overlay.innerHTML = '';
-  }
-
   /* ---------- 输入 ---------- */
 
   board.addEventListener('click', function (e) {

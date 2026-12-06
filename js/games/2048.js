@@ -20,6 +20,12 @@
   var STATE_KEY = '2048:state';
   var BEST_KEY = '2048:best';
 
+
+  /*
+   * 统一终局 UI：游戏只调用 showOverlay(...)。
+   * - 终局（胜/负/通关/平局）显示在底部结算面板，棋盘完整可见，可截图。
+   * - 暂停等中间态显示为居中 overlay；Escape / 点击遮罩可关闭。
+   */
   var page = UI.createPage({
     title: '2048',
     subtitle: '合并数字，挑战 2048',
@@ -31,7 +37,14 @@
         return Number(v).toLocaleString('zh-CN');
       }
     }
-  });
+  })
+
+  function showOverlay(options) { page.showModal(options); }
+  function hideOverlay() { page.hideModal(); }
+  function __openPauseOverlay() {
+    if (page.isPauseModalOpen()) { page.closePauseModal(); return; }
+    page.showPauseModal({ icon: '⏸️', title: '已暂停', text: '按 P 或点击「继续」回到游戏。', actionLabel: '继续', onAction: page.closePauseModal });
+  };
 
   /* ---------- DOM ---------- */
 
@@ -89,8 +102,7 @@
   var tilesLayer = UI.el('div', { class: 'g2048__tiles' });
   var board = UI.el('div', { class: 'g2048__board', 'aria-label': '2048 棋盘' }, [bgGrid, tilesLayer]);
 
-  var overlay = UI.el('div', { class: 'overlay', hidden: 'hidden' });
-  var stage = UI.el('div', { class: 'ms-stage' }, [board, overlay]);
+  var stage = UI.el('div', { class: 'ms-stage' }, [board]);
 
   var pad = UI.el('div', { class: 'g2048__pad', 'aria-label': '移动控制' });
   [
@@ -535,6 +547,7 @@
           icon: '😵',
           title: '无路可走了',
           text: '最终得分：' + score.toLocaleString('zh-CN') + '。',
+          hint: '棋盘保持完整，可以直接截图保存你的最终局面。',
           actionLabel: '再来一局',
           danger: true,
           onAction: newGame
@@ -565,46 +578,6 @@
     }
     return false;
   }
-
-  function showOverlay(options) {
-    overlay.innerHTML = '';
-    overlay.hidden = false;
-
-    var actions = UI.el('div', { class: 'overlay__actions' });
-
-    var primary = UI.el('button', {
-      class: 'btn' + (options.danger ? ' btn--danger' : ''),
-      type: 'button',
-      text: options.actionLabel || 'OK'
-    });
-    primary.addEventListener('click', function () {
-      if (options.onAction) options.onAction();
-    });
-    actions.appendChild(primary);
-
-    if (options.secondaryLabel) {
-      var secondary = UI.el('button', {
-        class: 'btn btn--ghost',
-        type: 'button',
-        text: options.secondaryLabel
-      });
-      secondary.addEventListener('click', function () {
-        if (options.onSecondary) options.onSecondary();
-      });
-      actions.appendChild(secondary);
-    }
-
-    overlay.appendChild(UI.el('div', { class: 'overlay__icon', 'aria-hidden': 'true', text: options.icon || '🎯' }));
-    overlay.appendChild(UI.el('h2', { class: 'overlay__title', text: options.title }));
-    overlay.appendChild(UI.el('p', { class: 'overlay__text', text: options.text }));
-    overlay.appendChild(actions);
-  }
-
-  function hideOverlay() {
-    overlay.hidden = true;
-    overlay.innerHTML = '';
-  }
-
   /* ---------- Input ---------- */
 
   global.addEventListener('keydown', function (e) {
@@ -662,6 +635,7 @@
         icon: '😵',
         title: '无路可走了',
         text: '最终得分：' + score.toLocaleString('zh-CN') + '。',
+        hint: '棋盘保持完整，可以直接截图保存你的最终局面。',
         actionLabel: '再来一局',
         danger: true,
         onAction: newGame

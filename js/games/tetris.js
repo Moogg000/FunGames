@@ -52,6 +52,12 @@
     paused: false
   };
 
+  
+  /*
+   * 统一终局 UI：游戏只调用 showOverlay(...)。
+   * - 终局（胜/负/通关/平局）显示在底部结算面板，棋盘完整可见，可截图。
+   * - 暂停等中间态显示为居中 overlay；Escape / 点击遮罩可关闭。
+   */
   var page = UI.createPage({
     title: '俄罗斯方块',
     subtitle: '堆叠方块，消除整行',
@@ -63,7 +69,14 @@
         return Number(v).toLocaleString('zh-CN');
       }
     }
-  });
+  })
+
+  function showOverlay(options) { page.showModal(options); }
+  function hideOverlay() { page.hideModal(); }
+  function __openPauseOverlay() {
+    if (page.isPauseModalOpen()) { page.closePauseModal(); return; }
+    page.showPauseModal({ icon: '⏸️', title: '已暂停', text: '按 P 或点击「继续」回到游戏。', actionLabel: '继续', onAction: page.closePauseModal });
+  };
 
   /* ---------- DOM ---------- */
 
@@ -76,9 +89,7 @@
     type: 'button',
     text: '⏸ 暂停'
   });
-  pauseBtn.addEventListener('click', function () {
-    setPaused(!state.paused);
-  });
+  pauseBtn.addEventListener('click', __openPauseOverlay);
 
   var panel = UI.el('section', { class: 'panel' }, [
     UI.el('div', { class: 'stat-row' }, [
@@ -120,9 +131,7 @@
       cells.push(cell);
     }
   }
-
-  var overlay = UI.el('div', { class: 'overlay', hidden: 'hidden' });
-  var stage = UI.el('div', { class: 'tetris__stage' }, [board, overlay]);
+var stage = UI.el('div', { class: 'tetris__stage' }, [board]);
 
   var pad = UI.el('div', { class: 'tetris__pad', 'aria-label': '方块控制' });
   [
@@ -416,6 +425,7 @@
     showOverlay({
       icon: '🧱',
       title: '游戏结束',
+      hint: '终局堆叠保持完整，可直接截图。',
       text: '本局得分 ' + state.score.toLocaleString('zh-CN') +
         ' · 消除 ' + state.lines + ' 行' +
         (best === null || best === undefined
@@ -447,7 +457,7 @@
       updateStats();
       paint();
       save();
-      schedule();
+      __openPauseOverlay();
     } else {
       lockPiece();
     }
@@ -510,6 +520,8 @@
     }, dropInterval());
   }
 
+  /* ---------- 渲染 ---------- */
+
   function setPaused(paused) {
     if (state.over) paused = false;
     if (state.paused === paused) return;
@@ -520,24 +532,13 @@
     if (paused) {
       stopLoop();
       save();
-      showOverlay({
-        icon: '⏸️',
-        title: '已暂停',
-        text: '按 P 或点击「继续」回到游戏。',
-        actionLabel: '继续',
-        onAction: function () {
-          setPaused(false);
-        }
-      });
+      __openPauseOverlay();
     } else {
       hideOverlay();
       save();
       schedule();
     }
   }
-
-  /* ---------- 渲染 ---------- */
-
   function updateStats() {
     scoreEl.textContent = state.score.toLocaleString('zh-CN');
     linesEl.textContent = String(state.lines);
@@ -611,50 +612,6 @@
   }
 
   /* ---------- 遮罩 ---------- */
-
-  function showOverlay(options) {
-    overlay.innerHTML = '';
-    overlay.hidden = false;
-
-    var actions = UI.el('div', { class: 'overlay__actions' });
-
-    var primary = UI.el('button', {
-      class: 'btn' + (options.danger ? ' btn--danger' : ''),
-      type: 'button',
-      text: options.actionLabel || '确定'
-    });
-    primary.addEventListener('click', function () {
-      if (options.onAction) options.onAction();
-    });
-    actions.appendChild(primary);
-
-    if (options.secondaryLabel) {
-      var secondary = UI.el('button', {
-        class: 'btn btn--ghost',
-        type: 'button',
-        text: options.secondaryLabel
-      });
-      secondary.addEventListener('click', function () {
-        if (options.onSecondary) options.onSecondary();
-      });
-      actions.appendChild(secondary);
-    }
-
-    overlay.appendChild(UI.el('div', {
-      class: 'overlay__icon',
-      'aria-hidden': 'true',
-      text: options.icon || '🎯'
-    }));
-    overlay.appendChild(UI.el('h2', { class: 'overlay__title', text: options.title || '' }));
-    overlay.appendChild(UI.el('p', { class: 'overlay__text', text: options.text || '' }));
-    overlay.appendChild(actions);
-  }
-
-  function hideOverlay() {
-    overlay.hidden = true;
-    overlay.innerHTML = '';
-  }
-
   /* ---------- 输入 ---------- */
 
   var KEY_ACTIONS = {
@@ -695,7 +652,8 @@
 
     if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
       e.preventDefault();
-      setPaused(!state.paused);
+      __openPauseOverlay();
+
     }
   });
 
@@ -746,15 +704,7 @@
       showGameOver();
     } else if (state.paused) {
       pauseBtn.textContent = '▶ 继续';
-      showOverlay({
-        icon: '⏸️',
-        title: '已暂停',
-        text: '按 P 或点击「继续」回到游戏。',
-        actionLabel: '继续',
-        onAction: function () {
-          setPaused(false);
-        }
-      });
+__openPauseOverlay();
     } else {
       schedule();
     }

@@ -29,6 +29,12 @@
    * createPage() 会生成吸顶标题栏（返回链接、标题、最佳成绩徽章、新游戏
    * 按钮），以及一个 <main> 挂载节点和一个提示弹窗容器。
    */
+  
+  /*
+   * 统一终局 UI：游戏只调用 showOverlay(...)。
+   * - 终局（胜/负/通关/平局）显示在底部结算面板，棋盘完整可见，可截图。
+   * - 暂停等中间态显示为居中 overlay；Escape / 点击遮罩可关闭。
+   */
   var page = UI.createPage({
     title: '模板游戏',
     subtitle: '写在标题下方的一句话说明',
@@ -41,7 +47,14 @@
       }
       // lowerIsBetter: true   // 计时类纪录请打开这一行
     }
-  });
+  })
+
+  function showOverlay(options) { page.showModal(options); }
+  function hideOverlay() { page.hideModal(); }
+  function __openPauseOverlay() {
+    if (page.isPauseModalOpen()) { page.closePauseModal(); return; }
+    page.showPauseModal({ icon: '⏸️', title: '已暂停', text: '按 P 或点击「继续」回到游戏。', actionLabel: '继续', onAction: page.closePauseModal });
+  };
 
   /* 2. 你的界面 --------------------------------------------------------------
    * 在 page.main 里搭建游戏。可以用 UI.el(tag, props, children) 简化代码，

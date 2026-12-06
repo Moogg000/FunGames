@@ -593,12 +593,103 @@ code {
   font-size: 0.95rem;
 }
 
-/* ---------- Overlay (win / lose) ---------- */
+/* ---------- Unified result panel (win / lose) ---------- */
 
+/*
+ * 终局结算放在底部一条独立区域，绝不覆盖棋盘。
+ * 棋盘、最终方块、爆炸画面等“玩家想截图的大作”会完整保留。
+ */
+.result-panel-host {
+  position: sticky;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  z-index: 45;
+  width: calc(100% - 32px);
+  max-width: 728px;
+  margin: 0 auto;
+  pointer-events: none;
+}
+
+.result-panel {
+  pointer-events: auto;
+  scroll-margin-bottom: calc(24px + env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "icon body"
+    "icon actions";
+  grid-template-rows: auto auto auto;
+  align-items: center;
+  column-gap: 14px;
+  row-gap: 8px;
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+.result-panel--in,
+.result-panel:focus-within {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.result-panel[hidden] { display: none; }
+
+.result-panel__icon {
+  grid-area: icon;
+  font-size: 2rem;
+  line-height: 1;
+}
+
+.result-panel__body {
+  grid-area: body;
+  min-width: 0;
+}
+
+.result-panel__title {
+  font-size: clamp(1.12rem, 4vw, 1.5rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.result-panel__text {
+  margin-top: 2px;
+  color: var(--text-dim);
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+
+.result-panel__hint {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 0.78rem;
+}
+
+.result-panel__actions {
+  grid-area: actions;
+  grid-row: 2;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.result-panel--win .result-panel__title { color: var(--success); }
+.result-panel--lose .result-panel__title { color: var(--danger); }
+
+/* 旧 overlay 仅保留给“暂停”等中间状态；终局统一走 result-panel。 */
 .overlay {
   position: absolute;
   inset: 0;
-  z-index: 10;
+  z-index: 55;
   display: flex;
   flex-direction: column;
   align-items: center;

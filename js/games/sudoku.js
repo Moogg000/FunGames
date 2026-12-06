@@ -85,6 +85,12 @@
 
   /* ---------- 页面框架 ---------- */
 
+  
+  /*
+   * 统一终局 UI：游戏只调用 showOverlay(...)。
+   * - 终局（胜/负/通关/平局）显示在底部结算面板，棋盘完整可见，可截图。
+   * - 暂停等中间态显示为居中 overlay；Escape / 点击遮罩可关闭。
+   */
   var page = UI.createPage({
     title: '数独',
     subtitle: '每行、每列、每宫都填入 1…N 且不重复',
@@ -99,7 +105,14 @@
         return UI.formatClock(v);
       }
     }
-  });
+  })
+
+  function showOverlay(options) { page.showModal(options); }
+  function hideOverlay() { page.hideModal(); }
+  function __openPauseOverlay() {
+    if (page.isPauseModalOpen()) { page.closePauseModal(); return; }
+    page.showPauseModal({ icon: '⏸️', title: '已暂停', text: '按 P 或点击「继续」回到游戏。', actionLabel: '继续', onAction: page.closePauseModal });
+  };
 
   var timeEl = UI.el('strong', { text: '0:00.0' });
   var bestEl = UI.el('strong', { text: '—' });
@@ -130,7 +143,7 @@
   var pauseBtn = UI.el('button', {
     class: 'btn btn--ghost', type: 'button', text: '⏸ 暂停'
   });
-  pauseBtn.addEventListener('click', function () { setPaused(!state.paused); });
+  pauseBtn.addEventListener('click', __openPauseOverlay);
 
   var notesBtn = UI.el('button', {
     class: 'btn', type: 'button', text: '✏️ 笔记：关', 'aria-pressed': 'false'
@@ -163,10 +176,8 @@
   });
 
   var pad = UI.el('div', { class: 'sdk__pad', role: 'group', 'aria-label': '数字键盘' });
-
-  var overlay = UI.el('div', { class: 'overlay', hidden: 'hidden' });
-  var boardWrap = UI.el('div', { class: 'sdk__board-wrap' }, [board]);
-  var stage = UI.el('div', { class: 'sdk__stage' }, [boardWrap, pad, overlay]);
+var boardWrap = UI.el('div', { class: 'sdk__board-wrap' }, [board]);
+  var stage = UI.el('div', { class: 'sdk__stage' }, [boardWrap, pad]);
   var gameArea = UI.el('div', { class: 'sdk' }, [panel, stage]);
   page.main.appendChild(gameArea);
   document.getElementById('app').appendChild(page.root);
@@ -393,16 +404,9 @@
     if (state.paused === paused) return;
     state.paused = paused;
     pauseBtn.textContent = paused ? '▶ 继续' : '⏸ 暂停';
-
     if (paused) {
       pauseTimer();
-      showOverlay({
-        icon: '⏸️',
-        title: '已暂停',
-        text: '计时已停止。按 P 或点击「继续」回到游戏。',
-        actionLabel: '继续',
-        onAction: function () { setPaused(false); }
-      });
+      __openPauseOverlay();
     } else {
       hideOverlay();
       resumeTimer();
@@ -410,35 +414,8 @@
   }
 
   /* ---------- 状态栏 / 遮罩 ---------- */
-
   function setStatus(text) {
     statusEl.textContent = text || '';
-  }
-
-  function showOverlay(options) {
-    overlay.innerHTML = '';
-    overlay.hidden = false;
-
-    var primary = UI.el('button', {
-      class: 'btn' + (options.danger ? ' btn--danger' : ''),
-      type: 'button',
-      text: options.actionLabel || '再来一局'
-    });
-    primary.addEventListener('click', function () {
-      if (options.onAction) options.onAction();
-    });
-
-    overlay.appendChild(UI.el('div', {
-      class: 'overlay__icon', 'aria-hidden': 'true', text: options.icon || '🎯'
-    }));
-    overlay.appendChild(UI.el('h2', { class: 'overlay__title', text: options.title || '' }));
-    overlay.appendChild(UI.el('p', { class: 'overlay__text', text: options.text || '' }));
-    overlay.appendChild(UI.el('div', { class: 'overlay__actions' }, [primary]));
-  }
-
-  function hideOverlay() {
-    overlay.hidden = true;
-    overlay.innerHTML = '';
   }
 
   /* ---------- 存档 ---------- */
@@ -451,6 +428,7 @@
    * 存档只存题面与玩家进度，不存答案：读档时用 SudokuSolver 重新解一次
    * （题目保证唯一解），顺带完成「题面是否仍然有效」的校验。
    */
+
   function save() {
     if (state.over) return;
     Storage.set(stateKey(), {
@@ -811,6 +789,7 @@
     showOverlay({
       icon: '🧩',
       title: '完成！',
+      hint: '完成的棋盘保持完整，可直接截图。',
       text: lines.join('　'),
       actionLabel: '再来一局',
       onAction: reset

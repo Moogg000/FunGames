@@ -240,6 +240,12 @@
    *  页面框架
    * ------------------------------------------------------------------ */
 
+
+  /*
+   * 统一终局 UI：游戏只调用 showOverlay(...)。
+   * - 终局（胜/负/通关/平局）显示在底部结算面板，棋盘完整可见，可截图。
+   * - 暂停等中间态显示为居中 overlay；Escape / 点击遮罩可关闭。
+   */
   var page = UI.createPage({
     title: '打砖块',
     subtitle: '击碎所有砖块',
@@ -251,7 +257,14 @@
         return Number(v).toLocaleString('zh-CN');
       }
     }
-  });
+  })
+
+  function showOverlay(options) { page.showModal(options); }
+  function hideOverlay() { page.hideModal(); }
+  function __openPauseOverlay() {
+    if (page.isPauseModalOpen()) { page.closePauseModal(); return; }
+    page.showPauseModal({ icon: '⏸️', title: '已暂停', text: '按 P 或点击「继续」回到游戏。', actionLabel: '继续', onAction: page.closePauseModal });
+  };
 
   var scoreEl = UI.el('strong', { text: '0' });
   var livesEl = UI.el('strong', { text: String(START_LIVES) });
@@ -267,9 +280,7 @@
     type: 'button',
     text: '⏸ 暂停'
   });
-  pauseBtn.addEventListener('click', function () {
-    setPaused(!state.paused);
-  });
+  pauseBtn.addEventListener('click', __openPauseOverlay);
 
   var perfBtn = UI.el('button', {
     class: 'btn btn--ghost',
@@ -328,8 +339,7 @@
     pad.appendChild(btn);
   });
 
-  var overlay = UI.el('div', { class: 'overlay', hidden: 'hidden' });
-  var stage = UI.el('div', { class: 'bk__stage' }, [canvas, pad, overlay]);
+  var stage = UI.el('div', { class: 'bk__stage' }, [canvas, pad]);
   var gameArea = UI.el('div', { class: 'bk' }, [panel, stage]);
   page.main.appendChild(gameArea);
   document.getElementById('app').appendChild(page.root);
@@ -816,6 +826,7 @@
     showOverlay({
       icon: '💀',
       title: '游戏结束',
+      hint: '最终画面保持完整，可直接截图。',
       text: '得分 ' + state.score.toLocaleString('zh-CN') +
         ' · 到达第 ' + (state.level + 1) + ' 关',
       danger: true,
@@ -835,6 +846,7 @@
     showOverlay({
       icon: '🏆',
       title: '通关！',
+      hint: '最终画面保持完整，可直接截图。',
       text: '五关全部清空 · 最终得分 ' + state.score.toLocaleString('zh-CN') +
         ' · 累计通关 ' + state.cleared + ' 次',
       actionLabel: '再来一轮',
@@ -986,14 +998,6 @@
     page.renderBest(page.getBest());
   }
 
-  function setStatus(text) {
-    statusEl.textContent = text || '';
-  }
-
-  /* ------------------------------------------------------------------ *
-   *  暂停
-   * ------------------------------------------------------------------ */
-
   function setPaused(paused) {
     if (state.status !== 'playing' && state.status !== 'serving') paused = false;
     if (state.paused === paused) return;
@@ -1003,55 +1007,21 @@
 
     if (paused) {
       saveState();        // 暂停即落盘
-      showOverlay({
-        icon: '⏸️',
-        title: '已暂停',
-        text: '按 P 或点击「继续」回到游戏。',
-        actionLabel: '继续',
-        onAction: function () {
-          setPaused(false);
-        }
-      });
+      __openPauseOverlay();
       setStatus('已暂停');
     } else {
       hideOverlay();
       setStatus('');
     }
   }
-
-  /* ------------------------------------------------------------------ *
-   *  遮罩
-   * ------------------------------------------------------------------ */
-
-  function showOverlay(options) {
-    overlay.innerHTML = '';
-    overlay.hidden = false;
-
-    var primary = UI.el('button', {
-      class: 'btn' + (options.danger ? ' btn--danger' : ''),
-      type: 'button',
-      text: options.actionLabel || '确定'
-    });
-    primary.addEventListener('click', function () {
-      if (options.onAction) options.onAction();
-    });
-
-    overlay.appendChild(UI.el('div', {
-      class: 'overlay__icon', 'aria-hidden': 'true', text: options.icon || '🎯'
-    }));
-    overlay.appendChild(UI.el('h2', { class: 'overlay__title', text: options.title || '' }));
-    overlay.appendChild(UI.el('p', { class: 'overlay__text', text: options.text || '' }));
-    overlay.appendChild(UI.el('div', { class: 'overlay__actions' }, [primary]));
-  }
-
-  function hideOverlay() {
-    overlay.hidden = true;
-    overlay.innerHTML = '';
+  function setStatus(text) {
+    statusEl.textContent = text || '';
   }
 
   /* ------------------------------------------------------------------ *
-   *  输入
+   *  暂停
    * ------------------------------------------------------------------ */
+
 
   function canvasX(e) {
     var rect = canvas.getBoundingClientRect();
@@ -1130,7 +1100,8 @@
       }
     } else if (k === 'p' || k === 'P' || k === 'Escape') {
       e.preventDefault();
-      setPaused(!state.paused);
+      __openPauseOverlay();
+
     }
   });
 

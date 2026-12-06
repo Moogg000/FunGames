@@ -215,6 +215,8 @@ FunGamesStorage.isPersistent()           // storage 被禁用时返回 false
 
 所有键自动加 `fungames:` 前缀；storage 不可用时静默降级到内存 Map，游戏不会中断。
 
+**终局显示统一规则**：胜利 / 失败 / 通关 / 平局一律调用 page.showResultPanel(options)。它把结果放在页面底部的一条结算面板里，棋盘、画布和最终局面始终完整可见，不会被白色遮罩盖住，适合截图分享。暂停、确认等中间态继续使用居中 overlay（modal: true）。
+
 **`FunGamesUI`**（`js/ui.js`）—— 共享页面框架：
 
 ```js
@@ -238,6 +240,16 @@ page.onNewGame(reset);      // 标题栏的「新游戏」按钮
 page.beginRun();            // 每局开始（含读取存档）时调用
 page.setBest(score);        // 成绩变化时调用：实时刷新 + 破纪录提示
 page.toast('已保存！');      // 临时提示
+page.showModal({ modal: true, ... }); // 暂停等中间态：居中弹层
+page.showResultPanel({      // 终局：底部结算条，不遮挡棋盘/最终画面
+  tone: 'lose',             // win | lose | neutral
+  icon: '😵',
+  title: '无路可走了',
+  text: '最终得分：123,456。',
+  hint: '棋盘保持完整，可以直接截图。', // 可选
+  actionLabel: '再来一局',
+  onAction: reset
+});
 
 FunGamesUI.onSwipe(element, function (dir) { /* 'up'|'down'|'left'|'right' */ });
 FunGamesUI.formatTime(75);  // -> "1:15"

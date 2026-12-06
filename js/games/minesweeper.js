@@ -33,6 +33,12 @@
   // 这样切换难度时，标题栏徽章会自动显示该难度的最佳时间。
   var currentDifficultyId = DIFFICULTIES[0].id;
 
+  
+  /*
+   * 统一终局 UI：游戏只调用 showOverlay(...)。
+   * - 终局（胜/负/通关/平局）显示在底部结算面板，棋盘完整可见，可截图。
+   * - 暂停等中间态显示为居中 overlay；Escape / 点击遮罩可关闭。
+   */
   var page = UI.createPage({
     title: '扫雷',
     subtitle: '点击翻格 · 长按插旗',
@@ -45,7 +51,14 @@
       lowerIsBetter: true,
       format: UI.formatTime
     }
-  });
+  })
+
+  function showOverlay(options) { page.showModal(options); }
+  function hideOverlay() { page.hideModal(); }
+  function __openPauseOverlay() {
+    if (page.isPauseModalOpen()) { page.closePauseModal(); return; }
+    page.showPauseModal({ icon: '⏸️', title: '已暂停', text: '按 P 或点击「继续」回到游戏。', actionLabel: '继续', onAction: page.closePauseModal });
+  };
 
   /* ---------- DOM ---------- */
 
@@ -103,9 +116,7 @@
     'aria-label': '扫雷棋盘'
   });
   boardScroll.appendChild(board);
-
-  var overlay = UI.el('div', { class: 'overlay', hidden: 'hidden' });
-  var stage = UI.el('div', { class: 'ms-stage' }, [boardScroll, overlay]);
+var stage = UI.el('div', { class: 'ms-stage' }, [boardScroll]);
 
   var gameArea = UI.el('div', { class: 'ms-wrap' }, [panel, stage]);
   page.main.appendChild(gameArea);
@@ -445,6 +456,7 @@
 
     showOverlay({
       title: '💥 轰！',
+      hint: '爆炸后的棋盘保持完整，可直接截图。',
       text: '你在 ' + UI.formatTime(state.seconds) + ' 后踩到了地雷。',
       actionLabel: '重试一次',
       danger: true
@@ -491,31 +503,6 @@
   function paintAll() {
     for (var i = 0; i < state.grid.length; i++) paintCell(i);
   }
-
-  function showOverlay(options) {
-    overlay.innerHTML = '';
-    overlay.hidden = false;
-
-    var action = UI.el('button', {
-      class: 'btn' + (options.danger ? ' btn--danger' : ''),
-      type: 'button',
-      text: options.actionLabel || '再来一局'
-    });
-    action.addEventListener('click', function () {
-      newGame(state.difficulty.id);
-    });
-
-    overlay.appendChild(UI.el('div', { class: 'overlay__icon', 'aria-hidden': 'true', text: options.icon || '🎯' }));
-    overlay.appendChild(UI.el('h2', { class: 'overlay__title', text: options.title }));
-    overlay.appendChild(UI.el('p', { class: 'overlay__text', text: options.text }));
-    overlay.appendChild(UI.el('div', { class: 'overlay__actions' }, [action]));
-  }
-
-  function hideOverlay() {
-    overlay.hidden = true;
-    overlay.innerHTML = '';
-  }
-
   /* ---------- Input ---------- */
 
   function indexFromEvent(e) {

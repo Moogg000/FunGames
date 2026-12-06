@@ -25,6 +25,7 @@
  *   page.onNewGame(startGame);
  *   page.beginRun();          // 每一局开始时调用
  *   page.setBest(42);         // 成绩变化时调用：实时刷新徽章 + 破纪录提示
+ *   page.showResultPanel({...}); // 终局时调用：底部结算面板，不遮挡棋盘
  *   document.getElementById('app').appendChild(page.root);
  */
 (function (global) {
@@ -91,8 +92,193 @@
       'aria-atomic': 'true'
     });
 
+    /*
+     * 统一的终局结算面板。
+     * 固定在页面底部，绝不遮住棋盘/画布；终局画面始终完整留在上方供玩家截图。
+     * options: { tone: 'win'|'lose'|'neutral', icon, title, text,
+     *            actionLabel, onAction, secondaryLabel, onSecondary }
+     */
+    /*
+     * 中间态（暂停 / 确认）统一走居中 modal。
+     * 终局一律走 showResultPanel 的底部结算面板。
+     */
+    var modalOverlay = null;
+    var modalOpen = false;
+    var lastModalOptions = null;
+
+    function showPauseModal(options) {
+      options = options || {};
+      lastModalOptions = options;
+      hideResultPanel();
+
+      if (!modalOverlay) {
+        modalOverlay = el('div', {
+          class: 'overlay',
+          hidden: 'hidden',
+          role: 'alertdialog',
+          'aria-modal': 'true',
+          'aria-label': options.title || '暂停'
+        });
+        modalOverlay.addEventListener('click', function (e) {
+          if (e.target !== modalOverlay) return;
+          closePauseModal();
+        });
+        var host = global.document.querySelector('.ms-stage, .bk__stage, .gomoku__stage, .kp__stage, .mz__stage, .snake__stage, .skb__stage, .sdk__stage, .tetris__stage, .ttt__stage') || resultPanelHost.parentNode || root;
+        host.appendChild(modalOverlay);
+      }
+
+      modalOverlay.setAttribute('aria-label', options.title || '暂停');
+      modalOverlay.innerHTML = '';
+      modalOverlay.hidden = false;
+
+      var primary = el('button', {
+        class: 'btn' + (options.danger ? ' btn--danger' : ''),
+        type: 'button',
+        text: options.actionLabel || '继续'
+      });
+      primary.addEventListener('click', function () {
+        if (options.onAction) options.onAction();
+      });
+
+      modalOverlay.appendChild(el('div', {
+        class: 'overlay__icon', 'aria-hidden': 'true', text: options.icon || '⏸️'
+      }));
+      modalOverlay.appendChild(el('h2', { class: 'overlay__title', text: options.title || '已暂停' }));
+      modalOverlay.appendChild(el('p', { class: 'overlay__text', text: options.text || '' }));
+      modalOverlay.appendChild(el('div', { class: 'overlay__actions' }, [primary]));
+      modalOpen = true;
+      try { primary.focus({ preventScroll: true }); } catch (err) { primary.focus(); }
+    }
+
+    function closePauseModal() {
+      modalOpen = false;
+      if (modalOverlay) {
+        modalOverlay.hidden = true;
+        modalOverlay.innerHTML = '';
+      }
+    }
+
+    function isPauseModalOpen() { return modalOpen; }
+    function getLastModalOptions() { return lastModalOptions; }
+
+    function showModal(options) {
+      if (options && options.modal) {
+        showPauseModal(options);
+        return;
+      }
+      if (modalOpen) closePauseModal();
+      if (modalOverlay) {
+        modalOverlay.hidden = true;
+        modalOverlay.innerHTML = '';
+      }
+      showResultPanel(options || {});
+    }
+
+    function hideModal() {
+      closePauseModal();
+      hideResultPanel();
+    }
+
+    global.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        if (modalOpen) {
+          closePauseModal();
+          return;
+        }
+        if (document.getElementById('result-panel')) hideResultPanel();
+        return;
+      }
+      if (e.key !== ' ' || e.code !== 'Space') return;
+      var tag = e.target && e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON' || tag === 'A') return;
+      if (document.getElementById('result-panel')) {
+        e.preventDefault();
+        var rp = document.getElementById('result-primary');
+        if (rp) rp.click();
+        return;
+      }
+      if (modalOpen && lastModalOptions && lastModalOptions.onAction) {
+        e.preventDefault();
+        lastModalOptions.onAction();
+      }
+    });
+    function showResultPanel(options) {
+      options = options || {};
+      hideResultPanel();
+
+      var tone = options.tone || (options.danger ? 'lose' : 'win');
+      var panel = el('section', {
+        class: 'result-panel result-panel--' + tone,
+        id: 'result-panel',
+        role: 'status',
+        'aria-live': 'polite'
+      });
+
+      var iconText = options.icon || (tone === 'win' ? '🏆' : tone === 'lose' ? '😵' : '🏁');
+      var titleText = options.title || (tone === 'win' ? '完成！' : tone === 'lose' ? '游戏结束' : '本局结束');
+
+      panel.appendChild(el('div', { class: 'result-panel__icon', 'aria-hidden': 'true', text: iconText }));
+      panel.appendChild(el('div', { class: 'result-panel__body' }, [
+        el('h2', { class: 'result-panel__title', text: titleText }),
+        el('p', { class: 'result-panel__text', text: options.text || '' })
+      ]));
+      if (options.hint) {
+        panel.appendChild(el('p', {
+          class: 'result-panel__hint',
+          'aria-hidden': 'true',
+          text: options.hint
+        }));
+      }
+
+      var actions = el('div', { class: 'result-panel__actions' });
+      var primary = el('button', {
+        class: 'btn' + (options.danger ? ' btn--danger' : ''),
+        type: 'button',
+        id: 'result-primary',
+        text: options.actionLabel || '再来一局'
+      });
+      primary.addEventListener('click', function () {
+        if (options.onAction) options.onAction();
+      });
+      actions.appendChild(primary);
+
+      if (options.secondaryLabel) {
+        var secondary = el('button', {
+          class: 'btn btn--ghost',
+          type: 'button',
+          text: options.secondaryLabel
+        });
+        secondary.addEventListener('click', function () {
+          if (options.onSecondary) options.onSecondary();
+        });
+        actions.appendChild(secondary);
+      }
+      panel.appendChild(actions);
+      panel.hidden = false;
+
+      resultPanelHost.appendChild(panel);
+      if (global.requestAnimationFrame) global.requestAnimationFrame(function () {
+        panel.classList.add('result-panel--in');
+      });
+
+      // 结果出现后让主操作可被键盘立即触发；各游戏自己的空格键逻辑会让位。
+      try { primary.focus({ preventScroll: true }); } catch (err) { primary.focus(); }
+    }
+
+    function hideResultPanel() {
+      var old = resultPanelHost.querySelector('.result-panel');
+      if (old) resultPanelHost.removeChild(old);
+    }
+
+    var resultPanelHost = el('div', {
+      class: 'result-panel-host',
+      id: 'result-panel-host',
+      'aria-live': 'polite',
+      'aria-atomic': 'true'
+    });
     root.appendChild(header);
     root.appendChild(main);
+    root.appendChild(resultPanelHost);
     root.appendChild(toastHost);
 
     var bestConfig = options.best || null;
@@ -223,6 +409,13 @@
         if (typeof fn === 'function') newGameHandlers.push(fn);
       },
       toast: toast,
+      showResultPanel: showResultPanel,
+      hideResultPanel: hideResultPanel,
+      showPauseModal: showPauseModal,
+      closePauseModal: closePauseModal,
+      showModal: showModal,
+      hideModal: hideModal,
+      isPauseModalOpen: isPauseModalOpen,
       el: el
     };
   }

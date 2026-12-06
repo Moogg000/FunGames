@@ -49,6 +49,12 @@
 
   /* ---------- 页面框架 ---------- */
 
+  
+  /*
+   * 统一终局 UI：游戏只调用 showOverlay(...)。
+   * - 终局（胜/负/通关/平局）显示在底部结算面板，棋盘完整可见，可截图。
+   * - 暂停等中间态显示为居中 overlay；Escape / 点击遮罩可关闭。
+   */
   var page = UI.createPage({
     title: '数字华容道',
     subtitle: '把数字复原为 1…N',
@@ -63,7 +69,14 @@
         return UI.formatClock(v);
       }
     }
-  });
+  })
+
+  function showOverlay(options) { page.showModal(options); }
+  function hideOverlay() { page.hideModal(); }
+  function __openPauseOverlay() {
+    if (page.isPauseModalOpen()) { page.closePauseModal(); return; }
+    page.showPauseModal({ icon: '⏸️', title: '已暂停', text: '按 P 或点击「继续」回到游戏。', actionLabel: '继续', onAction: page.closePauseModal });
+  };
 
   var timeEl = UI.el('strong', { text: '0:00.0' });
   var bestEl = UI.el('strong', { text: '—' });
@@ -120,9 +133,7 @@
     type: 'button',
     text: '⏸ 暂停'
   });
-  pauseBtn.addEventListener('click', function () {
-    setPaused(!state.paused);
-  });
+  pauseBtn.addEventListener('click', __openPauseOverlay);
 
   var panel = UI.el('section', { class: 'panel' }, [
     UI.el('div', { class: 'stat-row' }, [
@@ -142,9 +153,7 @@
     role: 'grid',
     'aria-label': '数字华容道棋盘'
   });
-
-  var overlay = UI.el('div', { class: 'overlay', hidden: 'hidden' });
-  var stage = UI.el('div', { class: 'kp__stage' }, [board, overlay]);
+var stage = UI.el('div', { class: 'kp__stage' }, [board]);
   var gameArea = UI.el('div', { class: 'kp' }, [panel, stage]);
   page.main.appendChild(gameArea);
   document.getElementById('app').appendChild(page.root);
@@ -260,23 +269,13 @@
   function setPaused(paused) {
     if (state.over) paused = false;
     if (state.paused === paused) return;
-
     state.paused = paused;
     pauseBtn.textContent = paused ? '▶ 继续' : '⏸ 暂停';
-
     if (paused) {
-      stopDemo();          // 暂停时先把演示停下来，避免棋还在自己走
+      stopDemo();
       pauseTimer();
       save();
-      showOverlay({
-        icon: '⏸️',
-        title: '已暂停',
-        text: '计时已停止。按 P 或点击「继续」回到游戏。',
-        actionLabel: '继续',
-        onAction: function () {
-          setPaused(false);
-        }
-      });
+      __openPauseOverlay();
     } else {
       hideOverlay();
       resumeTimer();
@@ -473,6 +472,7 @@
     showOverlay({
       icon: '🧩',
       title: '复原完成！',
+      hint: '复原画面保持完整，可直接截图。',
       text: lines.join('　'),
       actionLabel: '再来一局',
       onAction: reset
@@ -600,7 +600,8 @@
         state.usedHint = true;
         presentHint(state.hintPath[0], !!result.greedy || !!result.suboptimal);
         save();
-      } else {
+      __openPauseOverlay();
+    } else {
         setStatus('这一局暂时解不出来，换个局面试试');
       }
     }, 30);
@@ -714,35 +715,6 @@
   function setStatus(text) {
     statusEl.textContent = text || '';
   }
-
-  function showOverlay(options) {
-    overlay.innerHTML = '';
-    overlay.hidden = false;
-
-    var primary = UI.el('button', {
-      class: 'btn' + (options.danger ? ' btn--danger' : ''),
-      type: 'button',
-      text: options.actionLabel || '再来一局'
-    });
-    primary.addEventListener('click', function () {
-      if (options.onAction) options.onAction();
-    });
-
-    overlay.appendChild(UI.el('div', {
-      class: 'overlay__icon',
-      'aria-hidden': 'true',
-      text: options.icon || '🎯'
-    }));
-    overlay.appendChild(UI.el('h2', { class: 'overlay__title', text: options.title || '' }));
-    overlay.appendChild(UI.el('p', { class: 'overlay__text', text: options.text || '' }));
-    overlay.appendChild(UI.el('div', { class: 'overlay__actions' }, [primary]));
-  }
-
-  function hideOverlay() {
-    overlay.hidden = true;
-    overlay.innerHTML = '';
-  }
-
   /* ---------- 输入 ---------- */
 
   var dragStart = null;
@@ -819,7 +791,8 @@
 
     if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
       e.preventDefault();
-      setPaused(!state.paused);
+      __openPauseOverlay();
+
       return;
     }
 

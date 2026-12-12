@@ -78,10 +78,6 @@
 
   function showOverlay(options) { page.showModal(options); }
   function hideOverlay() { page.hideModal(); }
-  function __openPauseOverlay() {
-    if (page.isPauseModalOpen()) { page.closePauseModal(); return; }
-    page.showPauseModal({ icon: '⏸️', title: '已暂停', text: '按 P 或点击「继续」回到游戏。', actionLabel: '继续', onAction: page.closePauseModal });
-  };
 
   /* ---------- DOM ---------- */
 
@@ -257,6 +253,7 @@ var stage = UI.el('div', { class: 'ttt__stage' }, [board]);
   function load() {
     var data = Storage.get(STATE_KEY, null);
     if (!data || typeof data !== 'object') return false;
+    if (data.over) return false;
     if (!validBoard(data.board)) return false;
     if (data.turn !== 'player' && data.turn !== 'ai') return false;
 
@@ -351,7 +348,7 @@ var stage = UI.el('div', { class: 'ttt__stage' }, [board]);
     }
 
     paint();
-    save();
+    Storage.remove(STATE_KEY);
     showResult();
     return true;
   }
@@ -364,7 +361,7 @@ var stage = UI.el('div', { class: 'ttt__stage' }, [board]);
     state.streak = 0;
     Storage.set(STREAK_KEY, 0);
     paint();
-    save();
+    Storage.remove(STATE_KEY);
     showResult();
   }
 

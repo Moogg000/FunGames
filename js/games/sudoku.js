@@ -110,9 +110,15 @@
   function showOverlay(options) { page.showModal(options); }
   function hideOverlay() { page.hideModal(); }
   function __openPauseOverlay() {
-    if (page.isPauseModalOpen()) { page.closePauseModal(); return; }
-    page.showPauseModal({ icon: '⏸️', title: '已暂停', text: '按 P 或点击「继续」回到游戏。', actionLabel: '继续', onAction: page.closePauseModal });
-  };
+    page.showPauseModal({
+      icon: '⏸️',
+      title: '已暂停',
+      text: '按 P 或点击「继续」回到游戏。',
+      actionLabel: '继续',
+      onAction: function () { setPaused(false); },
+      onClose: function () { setPaused(false); }
+    });
+  }
 
   var timeEl = UI.el('strong', { text: '0:00.0' });
   var bestEl = UI.el('strong', { text: '—' });
@@ -143,7 +149,9 @@
   var pauseBtn = UI.el('button', {
     class: 'btn btn--ghost', type: 'button', text: '⏸ 暂停'
   });
-  pauseBtn.addEventListener('click', __openPauseOverlay);
+  pauseBtn.addEventListener('click', function () {
+    setPaused(!state.paused);
+  });
 
   var notesBtn = UI.el('button', {
     class: 'btn', type: 'button', text: '✏️ 笔记：关', 'aria-pressed': 'false'
@@ -190,7 +198,7 @@ var boardWrap = UI.el('div', { class: 'sdk__board-wrap' }, [board]);
     var n = state.size;
     board.innerHTML = '';
     board.style.setProperty('--n', String(n));
-    board.style.setProperty('--note-cols', String(Math.sqrt(n)));
+    board.style.setProperty('--note-cols', String(state.boxW));
     cellEls = [];
 
     for (var i = 0; i < n * n; i++) {
@@ -400,7 +408,7 @@ var boardWrap = UI.el('div', { class: 'sdk__board-wrap' }, [board]);
   }
 
   function setPaused(paused) {
-    if (state.over) paused = false;
+    if (state.over || state.generating) paused = false;
     if (state.paused === paused) return;
     state.paused = paused;
     pauseBtn.textContent = paused ? '▶ 继续' : '⏸ 暂停';
@@ -494,7 +502,13 @@ var boardWrap = UI.el('div', { class: 'sdk__board-wrap' }, [board]);
         if (typeof h.idx !== 'number' || h.idx < 0 || h.idx >= n * n) continue;
         if (typeof h.prev !== 'number' || h.prev < 0 || h.prev > n) continue;
         if (typeof h.next !== 'number' || h.next < 0 || h.next > n) continue;
-        history.push({ idx: h.idx, prev: h.prev, next: h.next, prevNotes: Array.isArray(h.prevNotes) ? h.prevNotes.slice() : [] });
+        history.push({
+          idx: h.idx,
+          prev: h.prev,
+          next: h.next,
+          prevNotes: Array.isArray(h.prevNotes) ? h.prevNotes.slice() : [],
+          peerNotesRemoved: Array.isArray(h.peerNotesRemoved) ? h.peerNotesRemoved.slice() : []
+        });
       }
     }
 
@@ -646,12 +660,17 @@ var boardWrap = UI.el('div', { class: 'sdk__board-wrap' }, [board]);
   }
 
   function removeDigitFromPeers(idx, digit) {
+    var removed = [];
     var peers = peersOf(idx);
     for (var i = 0; i < peers.length; i++) {
       var arr = state.notes[peers[i]];
       var pos = arr.indexOf(digit);
-      if (pos >= 0) arr.splice(pos, 1);
+      if (pos >= 0) {
+        arr.splice(pos, 1);
+        removed.push(peers[i]);
+      }
     }
+    return removed;
   }
 
   function setValue(idx, digit) {
@@ -685,15 +704,18 @@ var boardWrap = UI.el('div', { class: 'sdk__board-wrap' }, [board]);
 
     if (state.values[idx] === digit) return;
 
-    state.history.push({
-      idx: idx,
-      prev: state.values[idx],
-      next: digit,
-      prevNotes: state.notes[idx].slice()
-    });
+    var prevVal = state.values[idx];
+    var prevNotes = state.notes[idx].slice();
     state.values[idx] = digit;
     state.notes[idx] = [];
-    if (digit > 0) removeDigitFromPeers(idx, digit);
+    var peerNotesRemoved = digit > 0 ? removeDigitFromPeers(idx, digit) : [];
+    state.history.push({
+      idx: idx,
+      prev: prevVal,
+      next: digit,
+      prevNotes: prevNotes,
+      peerNotesRemoved: peerNotesRemoved
+    });
 
     state.hintCell = -1;
     state.selected = idx;
@@ -710,6 +732,16 @@ var boardWrap = UI.el('div', { class: 'sdk__board-wrap' }, [board]);
     var h = state.history.pop();
     state.values[h.idx] = h.prev;
     state.notes[h.idx] = Array.isArray(h.prevNotes) ? h.prevNotes.slice() : [];
+    if (h.next > 0 && Array.isArray(h.peerNotesRemoved)) {
+      for (var i = 0; i < h.peerNotesRemoved.length; i++) {
+        var pi = h.peerNotesRemoved[i];
+        var arr = state.notes[pi];
+        if (arr && !state.values[pi] && arr.indexOf(h.next) === -1) {
+          arr.push(h.next);
+          arr.sort(function (a, b) { return a - b; });
+        }
+      }
+    }
     state.selected = h.idx;
     state.hintCell = -1;
     setStatus('已撤销一步');
@@ -743,15 +775,18 @@ var boardWrap = UI.el('div', { class: 'sdk__board-wrap' }, [board]);
     }
 
     var digit = state.solution[idx];
-    state.history.push({
-      idx: idx,
-      prev: state.values[idx],
-      next: digit,
-      prevNotes: state.notes[idx].slice()
-    });
+    var prevNotes = state.notes[idx].slice();
+    var prevVal = state.values[idx];
     state.values[idx] = digit;
     state.notes[idx] = [];
-    removeDigitFromPeers(idx, digit);
+    var peerNotesRemoved = removeDigitFromPeers(idx, digit);
+    state.history.push({
+      idx: idx,
+      prev: prevVal,
+      next: digit,
+      prevNotes: prevNotes,
+      peerNotesRemoved: peerNotesRemoved
+    });
     state.usedHint = true;
     state.hintCell = idx;
     state.selected = idx;

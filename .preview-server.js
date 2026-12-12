@@ -1,4 +1,4 @@
-// 世说编书人 · 本地预览服务器
+// FunGames · 本地预览服务器
 // 监听 127.0.0.1:8787，静态托管当前目录
 const http = require('http');
 const fs = require('fs');
@@ -6,7 +6,7 @@ const path = require('path');
 
 const PORT = 8787;
 const HOST = '127.0.0.1';
-const ROOT = process.cwd();
+const ROOT = path.resolve(process.cwd());
 
 const MIME = {
     '.html': 'text/html; charset=utf-8',
@@ -24,7 +24,17 @@ const MIME = {
 };
 
 const server = http.createServer((req, res) => {
-    let filePath = path.join(ROOT, req.url === '/' ? '/index.html' : req.url);
+    let pathname;
+    try {
+        const parsed = new URL(req.url || '/', `http://${HOST}:${PORT}`);
+        pathname = decodeURIComponent(parsed.pathname);
+    } catch (err) {
+        res.writeHead(400);
+        res.end('Bad Request');
+        return;
+    }
+    const relPath = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+    const filePath = path.resolve(ROOT, relPath);
     // 防止目录遍历
     if (!filePath.startsWith(ROOT + path.sep) && filePath !== ROOT) {
         res.writeHead(403);

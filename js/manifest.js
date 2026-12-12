@@ -146,6 +146,7 @@ window.FUN_GAMES = [
     tags: ['益智', '经典', '滑块', 'AI'],
     best: {
       label: '最短时间',
+      lowerIsBetter: true,
       // 三个尺寸的用时不可比，首页卡片展示「其中最好的一成绩 + 它是几乘几」。
       read: function () {
         var names = { 3: '3×3', 4: '4×4', 5: '5×5' };
@@ -204,7 +205,8 @@ window.FUN_GAMES = [
         return FunGamesUI.formatClock(v.value) + ' · ' + v.name;
       }
     }
-  },  {
+  },
+  {
     id: 'sokoban',
     title: '推箱子',
     description: '六个关卡：推箱到目标点，求解器支持提示与一键演示。',
@@ -218,7 +220,8 @@ window.FUN_GAMES = [
         return '第 ' + Number(v) + ' 关';
       }
     }
-  },  {
+  },
+  {
     id: 'maze',
     title: '迷宫',
     description: '三档规模：20×20 / 30×30 / 30×30 进阶，随机主路生成。',

@@ -217,9 +217,19 @@
     return (!coarse && wide) ? 'landscape' : 'portrait';
   }
 
-  /* 切换视口：重算布局、重建砖块（保留关卡定义）、复位挡板与球 */
+  /* 切换视口：重算布局、重建砖块（保留当前剩余砖块与血量），等比例缩放挡板与球 */
   function applyMode(mode) {
     if (!VIEWS[mode]) return;
+    var oldW = view.w;
+    var oldH = view.h;
+    var hpMap = null;
+    if (state.bricks && state.bricks.length && L.brickW) {
+      hpMap = {};
+      for (var i = 0; i < state.bricks.length; i++) {
+        hpMap[brickKey(state.bricks[i])] = state.bricks[i].hp;
+      }
+    }
+
     state.mode = mode;
     view.w = VIEWS[mode].w;
     view.h = VIEWS[mode].h;
@@ -228,11 +238,29 @@
     if (canvas && canvas.style && canvas.style.setProperty) {
       canvas.style.setProperty('--bk-ratio', view.w + ' / ' + view.h);
     }
-    state.bricks = buildBricks(LEVELS[state.level]);
+    var fresh = buildBricks(LEVELS[state.level]);
+    if (hpMap) {
+      state.bricks = fresh.filter(function (br) {
+        var k = brickKey(br);
+        if (!(k in hpMap)) return false;
+        br.hp = clamp(hpMap[k], 1, br.maxHp);
+        return true;
+      });
+    } else {
+      state.bricks = fresh;
+    }
+
     var half = L.paddleW / 2;
-    state.paddleX = clamp(state.paddleX, half, view.w - half);
-    state.paddleTargetX = clamp(state.paddleTargetX, half, view.w - half);
-    if (state.status === 'serving') positionBallOnPaddle();
+    var sx = oldW ? view.w / oldW : 1;
+    var sy = oldH ? view.h / oldH : 1;
+    state.paddleX = clamp(state.paddleX * sx, half, view.w - half);
+    state.paddleTargetX = clamp(state.paddleTargetX * sx, half, view.w - half);
+    if (state.status === 'serving') {
+      positionBallOnPaddle();
+    } else if (state.status === 'playing') {
+      state.ball.x = clamp(state.ball.x * sx, BALL_R, view.w - BALL_R);
+      state.ball.y = clamp(state.ball.y * sy, BALL_R, L.paddleY - BALL_R - 1);
+    }
     updateStats();
   }
 
@@ -262,9 +290,15 @@
   function showOverlay(options) { page.showModal(options); }
   function hideOverlay() { page.hideModal(); }
   function __openPauseOverlay() {
-    if (page.isPauseModalOpen()) { page.closePauseModal(); return; }
-    page.showPauseModal({ icon: '⏸️', title: '已暂停', text: '按 P 或点击「继续」回到游戏。', actionLabel: '继续', onAction: page.closePauseModal });
-  };
+    page.showPauseModal({
+      icon: '⏸️',
+      title: '已暂停',
+      text: '按 P 或点击「继续」回到游戏。',
+      actionLabel: '继续',
+      onAction: function () { setPaused(false); },
+      onClose: function () { setPaused(false); }
+    });
+  }
 
   var scoreEl = UI.el('strong', { text: '0' });
   var livesEl = UI.el('strong', { text: String(START_LIVES) });
@@ -280,7 +314,9 @@
     type: 'button',
     text: '⏸ 暂停'
   });
-  pauseBtn.addEventListener('click', __openPauseOverlay);
+  pauseBtn.addEventListener('click', function () {
+    setPaused(!state.paused);
+  });
 
   var perfBtn = UI.el('button', {
     class: 'btn btn--ghost',
@@ -1100,8 +1136,7 @@
       }
     } else if (k === 'p' || k === 'P' || k === 'Escape') {
       e.preventDefault();
-      __openPauseOverlay();
-
+      setPaused(!state.paused);
     }
   });
 

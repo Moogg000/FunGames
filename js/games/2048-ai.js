@@ -18,7 +18,7 @@
       for (i = 0; i < 4; i++) if (line[i]) vals.push(line[i]);
       for (i = 0; i < vals.length; i++) {
         if (i + 1 < vals.length && vals[i + 1] === vals[i]) {
-          out[oi++] = vals[i] + 1; gain += 1 << (vals[i] + 1); i++;
+          out[oi++] = Math.min(15, vals[i] + 1); gain += 1 << (vals[i] + 1); i++;
         } else out[oi++] = vals[i];
       }
       var res = 0;

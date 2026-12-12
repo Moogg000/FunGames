@@ -76,9 +76,15 @@
   function showOverlay(options) { page.showModal(options); }
   function hideOverlay() { page.hideModal(); }
   function __openPauseOverlay() {
-    if (page.isPauseModalOpen()) { page.closePauseModal(); return; }
-    page.showPauseModal({ icon: '⏸️', title: '已暂停', text: '按空格或点击「继续」回到游戏。', actionLabel: '继续', onAction: page.closePauseModal });
-  };
+    page.showPauseModal({
+      icon: '⏸️',
+      title: '已暂停',
+      text: '按空格或点击「继续」回到游戏。',
+      actionLabel: '继续',
+      onAction: function () { setPaused(false); },
+      onClose: function () { setPaused(false); }
+    });
+  }
 
   /* ---------- DOM ---------- */
 
@@ -107,7 +113,9 @@
     type: 'button',
     text: '⏸ 暂停'
   });
-  pauseBtn.addEventListener('click', __openPauseOverlay);
+  pauseBtn.addEventListener('click', function () {
+    setPaused(!state.paused);
+  });
 
   var panel = UI.el('section', { class: 'panel' }, [
     UI.el('div', { class: 'stat-row' }, [
@@ -203,6 +211,7 @@ var stage = UI.el('div', { class: 'snake__stage' }, [board]);
   function load() {
     var data = Storage.get(STATE_KEY, null);
     if (!data || typeof data !== 'object') return false;
+    if (data.over) return false;
     if (!Array.isArray(data.snake) || data.snake.length < 2) return false;
 
     var seen = {};
@@ -332,7 +341,7 @@ var stage = UI.el('div', { class: 'snake__stage' }, [board]);
     state.paused = false;
     stopLoop();
     paint();
-    save();
+    Storage.remove(STATE_KEY);
 
     showGameOver();
     page.toast('游戏结束，得分 ' + state.score.toLocaleString('zh-CN'));
@@ -344,7 +353,7 @@ var stage = UI.el('div', { class: 'snake__stage' }, [board]);
     state.paused = false;
     stopLoop();
     paint();
-    save();
+    Storage.remove(STATE_KEY);
 
     showOverlay({
       icon: '🏆',
@@ -495,8 +504,7 @@ __openPauseOverlay();
       var tag = e.target && e.target.tagName;
       if (tag === 'BUTTON' || tag === 'A' || tag === 'INPUT') return;
       e.preventDefault();
-      __openPauseOverlay();
-
+      setPaused(!state.paused);
     }
   });
 

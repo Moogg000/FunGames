@@ -14,6 +14,8 @@
   'use strict';
 
   var Engine = global.GomokuAI;
+  var UI = global.FunGamesUI;
+  var Storage = global.FunGamesStorage;
   var SIZE = Engine.SIZE;
   var COUNT = Engine.CELL_COUNT;
   var HUMAN = Engine.HUMAN;     // 1 = 玩家（黑）
@@ -67,10 +69,6 @@
 
   function showOverlay(options) { page.showModal(options); }
   function hideOverlay() { page.hideModal(); }
-  function __openPauseOverlay() {
-    if (page.isPauseModalOpen()) { page.closePauseModal(); return; }
-    page.showPauseModal({ icon: '⏸️', title: '已暂停', text: '按 P 或点击「继续」回到游戏。', actionLabel: '继续', onAction: page.closePauseModal });
-  };
 
   /* ---------- DOM ---------- */
 
@@ -140,12 +138,6 @@ var stage = global.FunGamesUI.el('div', { class: 'gomoku__stage' }, [board]);
   document.getElementById('app').appendChild(page.root);
 
   /* ---------- 工具 ---------- */
-
-  var UI = global.FunGamesUI;
-
-  function other(player) {
-    return player === MACHINE ? HUMAN : MACHINE;
-  }
 
   /* 连成 5 子的那一条线（用于高亮）。 */
   function winLineAt(boardArr, idx) {
@@ -222,6 +214,7 @@ var stage = global.FunGamesUI.el('div', { class: 'gomoku__stage' }, [board]);
   function load() {
     var data = global.FunGamesStorage.get(STATE_KEY, null);
     if (!data || typeof data !== 'object') return false;
+    if (data.over) return false;
     if (!validBoard(data.board)) return false;
     if (data.turn !== 'player' && data.turn !== 'ai') return false;
 
@@ -302,13 +295,11 @@ var stage = global.FunGamesUI.el('div', { class: 'gomoku__stage' }, [board]);
       state.winLine = line;
       finish(player === HUMAN ? 'win' : 'lose');
       paint();
-      save();
       return true;
     }
     if (isBoardFull(state.board)) {
       finish('draw');
       paint();
-      save();
       return true;
     }
 
@@ -334,6 +325,7 @@ var stage = global.FunGamesUI.el('div', { class: 'gomoku__stage' }, [board]);
       state.streak = 0;
       state.record.d += 1;
     }
+    Storage.remove(STATE_KEY);
     saveStreaks();
     updateStats();
     showResult();

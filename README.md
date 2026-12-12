@@ -81,7 +81,7 @@ count = 窗口内该方子的个数，open = 窗口两端开放的个数
 
 [`js/games/tictactoe.js`](js/games/tictactoe.js) 里的 AI 用的是同一套思路的迷你版：**极小化极大 + α-β 剪枝**，同等最优着法之间随机挑选，避免每局走法一样。两档难度：
 
-- **简单** = 搜 4 层 + 25% 概率故意走随机（会犯错，能赢）；
+- **简单** = 搜 4 层 + 12% 概率故意走随机（会犯错，能赢）；
 - **困难** = 完全搜索，三子连线里**不会输**（最多平局）。
 
 ### 数字华容道求解器
@@ -116,7 +116,7 @@ count = 窗口内该方子的个数，open = 窗口两端开放的个数
 
 - **先定主路**：从左上角出发，用 Warnsdorff 启发（优先走后续出路少的格子）做随机自避长行走，要求终点落在右下角区域且长度达标。
 - **再补成完美迷宫**：把主路的边预先打通并用并查集合并，再跑随机 Kruskal。树中两点路径唯一，所以主路就是唯一的保底解，其余支路全是死胡同 —— 迷惑性来自大量岔路与死角。
-- **困难进阶**：只在主路的同一侧枝内部开门制造环路，让人迷路却**不会缩短最优路线**（额外加了 BFS 校验），避免「抄近道」让困难变简单。
+- **困难进阶**：只在主路的同一侧枝内部开门制造环路，让人迷路却**不会缩短最优路线**（通过同子树染色结构性保证，并附带 BFS 最短路工具），避免「抄近道」让困难变简单。
 - 同一 seed 完全可复现，存档只存 seed + 玩家位置；提示 / 演示走 BFS 最短路，用过不计入最佳用时。
 
 ### 2048 AI 演示
@@ -172,27 +172,37 @@ node .preview-server.js
 │   ├── manifest.js         # 游戏注册表（加游戏就改这里）
 │   ├── app.js              # 首页渲染逻辑（读取 manifest）
 │   └── games/
-│       ├── gomoku-ai.js    # ← 五子棋 AI 引擎（纯逻辑，可独立测试）
+│       ├── 2048-ai.js        # ← 2048 expectimax AI（纯逻辑，可独立测试）
+│       ├── gomoku-ai.js      # ← 五子棋 AI 引擎（纯逻辑，可独立测试）
 │       ├── klotski-solver.js # ← 数字华容道求解器（IDA* + 加权兜底）
-│       ├── template.js     # 新游戏脚手架模板
+│       ├── maze-gen.js       # ← 迷宫生成器（Warnsdorff + Kruskal + 同侧枝环路）
+│       ├── sokoban-solver.js # ← 推箱子求解器（推动为单位的 IDA*）
+│       ├── sudoku-solver.js  # ← 数独生成与求解器（唯一解校验）
+│       ├── template.js       # 新游戏脚手架模板
+│       ├── 2048.js
+│       ├── breakout.js
 │       ├── gomoku.js
 │       ├── klotski.js
-│       ├── breakout.js
-│       ├── tictactoe.js
+│       ├── maze.js
 │       ├── minesweeper.js
-│       ├── tetris.js
 │       ├── snake.js
-│       └── 2048.js
+│       ├── sokoban.js
+│       ├── sudoku.js
+│       ├── tetris.js
+│       └── tictactoe.js
 ├── games/
-│   ├── template.html       # 新游戏页面模板
+│   ├── template.html         # 新游戏页面模板
+│   ├── 2048.html
+│   ├── breakout.html
 │   ├── gomoku.html
 │   ├── klotski.html
-│   ├── breakout.html
-│   ├── tictactoe.html
+│   ├── maze.html
 │   ├── minesweeper.html
-│   ├── tetris.html
 │   ├── snake.html
-│   └── 2048.html
+│   ├── sokoban.html
+│   ├── sudoku.html
+│   ├── tetris.html
+│   └── tictactoe.html
 └── README.md
 ```
 

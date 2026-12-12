@@ -41,10 +41,6 @@
 
   function showOverlay(options) { page.showModal(options); }
   function hideOverlay() { page.hideModal(); }
-  function __openPauseOverlay() {
-    if (page.isPauseModalOpen()) { page.closePauseModal(); return; }
-    page.showPauseModal({ icon: '⏸️', title: '已暂停', text: '按 P 或点击「继续」回到游戏。', actionLabel: '继续', onAction: page.closePauseModal });
-  };
 
   /* ---------- DOM ---------- */
 
@@ -102,7 +98,7 @@
   var tilesLayer = UI.el('div', { class: 'g2048__tiles' });
   var board = UI.el('div', { class: 'g2048__board', 'aria-label': '2048 棋盘' }, [bgGrid, tilesLayer]);
 
-  var stage = UI.el('div', { class: 'ms-stage' }, [board]);
+  var stage = UI.el('div', { class: 'g2048__stage' }, [board]);
 
   var pad = UI.el('div', { class: 'g2048__pad', 'aria-label': '移动控制' });
   [
@@ -144,6 +140,7 @@
   var demoSpeed = 'mid';
   var cell = 80;
   var gap = 10;
+  var runGen = 0;
 
   /* ---------- Persistence ---------- */
 
@@ -167,6 +164,7 @@
   function load() {
     var data = Storage.get(STATE_KEY, null);
     if (!data || typeof data !== 'object' || !Array.isArray(data.tiles)) return false;
+    if (data.over) return false;
 
     tiles = [];
     tileEls = {};
@@ -301,6 +299,7 @@
   }
 
   function reset() {
+    runGen++;
     tiles = [];
     tileEls = {};
     tilesLayer.innerHTML = '';
@@ -511,7 +510,9 @@
     render();
 
     // 被合并的方块淡出后再从 DOM 移除。
+    var gen = runGen;
     setTimeout(function () {
+      if (gen !== runGen) return;
       absorbed.forEach(function (t) {
         var node = tileEls[t.id];
         if (node && node.parentNode) node.parentNode.removeChild(node);
@@ -542,7 +543,7 @@
         });
       } else if (!movesAvailable()) {
         over = true;
-        save();
+        Storage.remove(STATE_KEY);
         showOverlay({
           icon: '😵',
           title: '无路可走了',

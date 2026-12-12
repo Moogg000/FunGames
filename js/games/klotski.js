@@ -74,9 +74,15 @@
   function showOverlay(options) { page.showModal(options); }
   function hideOverlay() { page.hideModal(); }
   function __openPauseOverlay() {
-    if (page.isPauseModalOpen()) { page.closePauseModal(); return; }
-    page.showPauseModal({ icon: '⏸️', title: '已暂停', text: '按 P 或点击「继续」回到游戏。', actionLabel: '继续', onAction: page.closePauseModal });
-  };
+    page.showPauseModal({
+      icon: '⏸️',
+      title: '已暂停',
+      text: '按 P 或点击「继续」回到游戏。',
+      actionLabel: '继续',
+      onAction: function () { setPaused(false); },
+      onClose: function () { setPaused(false); }
+    });
+  }
 
   var timeEl = UI.el('strong', { text: '0:00.0' });
   var bestEl = UI.el('strong', { text: '—' });
@@ -133,7 +139,9 @@
     type: 'button',
     text: '⏸ 暂停'
   });
-  pauseBtn.addEventListener('click', __openPauseOverlay);
+  pauseBtn.addEventListener('click', function () {
+    setPaused(!state.paused);
+  });
 
   var panel = UI.el('section', { class: 'panel' }, [
     UI.el('div', { class: 'stat-row' }, [
@@ -317,6 +325,7 @@ var stage = UI.el('div', { class: 'kp__stage' }, [board]);
   function loadState(n) {
     var data = Storage.get('klotski:state:' + n, null);
     if (!data || typeof data !== 'object') return false;
+    if (data.over) return false;
     if (!validTiles(data.tiles, n)) return false;
 
     state.size = n;
@@ -442,7 +451,7 @@ var stage = UI.el('div', { class: 'kp__stage' }, [board]);
     }
 
     paint();
-    save();
+    Storage.remove('klotski:state:' + state.size);
   }
 
   function finish() {
@@ -457,7 +466,7 @@ var stage = UI.el('div', { class: 'kp__stage' }, [board]);
     }
 
     paint();
-    save();
+    Storage.remove('klotski:state:' + state.size);
 
     var lines = ['用时 ' + UI.formatClock(ms) + ' · ' + SIZE_BY_N[state.size].label];
     if (state.usedHint) {
@@ -487,7 +496,7 @@ var stage = UI.el('div', { class: 'kp__stage' }, [board]);
     state.hintCell = -1;
     state.hintPath = null;
     paint();
-    save();
+    Storage.remove('klotski:state:' + state.size);
     setStatus('已撤销一步');
   }
 
@@ -515,7 +524,7 @@ var stage = UI.el('div', { class: 'kp__stage' }, [board]);
     setSizeButtons();
     buildBoard();
     paint();
-    save();
+    Storage.remove('klotski:state:' + state.size);
     setStatus('');
   }
 
@@ -525,7 +534,7 @@ var stage = UI.el('div', { class: 'kp__stage' }, [board]);
     stopDemo();
     stopTicker();
     // 先把当前这局存好（每个尺寸的进度互相独立）。
-    save();
+    if (!state.over) save();
 
     var loaded = false;
     if (n !== state.size) {
@@ -560,7 +569,7 @@ var stage = UI.el('div', { class: 'kp__stage' }, [board]);
     setDemoPlaying(false);
     buildBoard();
     paint();
-    save();
+    Storage.remove('klotski:state:' + state.size);
 
     if (!loaded) setStatus('已切换到 ' + SIZE_BY_N[n].label + '，新的一局');
     else setStatus('已切换到 ' + SIZE_BY_N[n].label);
@@ -588,7 +597,7 @@ var stage = UI.el('div', { class: 'kp__stage' }, [board]);
     var boardRef = state.tiles;
     setTimeout(function () {
       if (state.tiles !== boardRef) return;   // 期间已经换局 / 换尺寸
-      if (state.over) return;
+      if (state.over || state.paused) return;
 
       var result = Solver.solve(state.tiles, state.size, {
         timeLimit: HINT_TIME_LIMIT,
@@ -600,8 +609,7 @@ var stage = UI.el('div', { class: 'kp__stage' }, [board]);
         state.usedHint = true;
         presentHint(state.hintPath[0], !!result.greedy || !!result.suboptimal);
         save();
-      __openPauseOverlay();
-    } else {
+      } else {
         setStatus('这一局暂时解不出来，换个局面试试');
       }
     }, 30);
@@ -633,7 +641,7 @@ var stage = UI.el('div', { class: 'kp__stage' }, [board]);
     var boardRef = state.tiles;
     setTimeout(function () {
       if (state.tiles !== boardRef) return;   // 期间已经换局 / 换尺寸
-      if (state.over || state.playing) return;
+      if (state.over || state.paused || state.playing) return;
 
       var result = Solver.solve(state.tiles, state.size, {
         timeLimit: HINT_TIME_LIMIT,
@@ -791,8 +799,7 @@ var stage = UI.el('div', { class: 'kp__stage' }, [board]);
 
     if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
       e.preventDefault();
-      __openPauseOverlay();
-
+      setPaused(!state.paused);
       return;
     }
 

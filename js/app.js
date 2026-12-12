@@ -41,6 +41,10 @@
     return (game.best.label ? game.best.label + '：' : '') + formatted;
   }
 
+  function searchHaystack(game) {
+    return (game.title + ' ' + (game.description || '') + ' ' + (game.tags || []).join(' ')).toLowerCase();
+  }
+
   function createCard(game) {
     var best = bestText(game);
 
@@ -51,7 +55,7 @@
     return el('a', {
       class: 'game-card',
       href: game.href,
-      'data-title': (game.title + ' ' + (game.description || '') + ' ' + (game.tags || []).join(' ')).toLowerCase()
+      'data-title': searchHaystack(game)
     }, [
       el('div', { class: 'game-card__icon', 'aria-hidden': 'true', text: game.icon || '🎮' }),
       el('div', { class: 'game-card__body' }, [
@@ -81,8 +85,7 @@
 
     var shown = 0;
     GAMES.forEach(function (game) {
-      var haystack = (game.title + ' ' + (game.description || '') + ' ' + (game.tags || []).join(' ')).toLowerCase();
-      if (query && haystack.indexOf(query) === -1) return;
+      if (query && searchHaystack(game).indexOf(query) === -1) return;
       host.appendChild(createCard(game));
       shown++;
     });
@@ -105,7 +108,6 @@
       return;
     }
 
-    grid.appendChild(document.createDocumentFragment());
     render();
 
     var filterInput = document.getElementById('game-filter');

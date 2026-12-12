@@ -70,9 +70,15 @@
   function showOverlay(options) { page.showModal(options); }
   function hideOverlay() { page.hideModal(); }
   function __openPauseOverlay() {
-    if (page.isPauseModalOpen()) { page.closePauseModal(); return; }
-    page.showPauseModal({ icon: '⏸️', title: '已暂停', text: '按 P 或点击「继续」回到游戏。', actionLabel: '继续', onAction: page.closePauseModal });
-  };
+    page.showPauseModal({
+      icon: '⏸️',
+      title: '已暂停',
+      text: '按 P 或点击「继续」回到游戏。',
+      actionLabel: '继续',
+      onAction: function () { setPaused(false); },
+      onClose: function () { setPaused(false); }
+    });
+  }
 
   var timeEl = UI.el('strong', { text: '0:00.0' });
   var movesEl = UI.el('strong', { text: '0' });
@@ -94,7 +100,9 @@
   var pauseBtn = UI.el('button', {
     class: 'btn btn--ghost', type: 'button', text: '⏸ 暂停'
   });
-  pauseBtn.addEventListener('click', __openPauseOverlay);
+  pauseBtn.addEventListener('click', function () {
+    setPaused(!state.paused);
+  });
 
   var restartBtn = UI.el('button', {
     class: 'btn btn--ghost', type: 'button', text: '↺ 重来'
@@ -128,6 +136,7 @@
   ]);
 
   var canvas = UI.el('canvas', { class: 'mz__canvas', tabindex: '0' });
+  var padReleases = [];
   var pad = UI.el('div', { class: 'mz__pad', role: 'group', 'aria-label': '方向键盘' });
   [
     { dir: 'up', text: '▲', cls: 'mz__pad-up' },
@@ -155,6 +164,7 @@
     function release() {
       if (hold !== null) { clearInterval(hold); hold = null; }
     }
+    padReleases.push(release);
     btn.addEventListener('pointerup', release);
     btn.addEventListener('pointerleave', release);
     btn.addEventListener('pointercancel', release);
@@ -371,6 +381,7 @@ var boardWrap = UI.el('div', { class: 'mz__board-wrap' }, [canvas]);
     state.paused = paused;
     pauseBtn.textContent = paused ? '▶ 继续' : '⏸ 暂停';
     if (paused) {
+      padReleases.forEach(function (fn) { fn(); });
       stopDemo();
       pauseTimer();
       __openPauseOverlay();
@@ -455,6 +466,7 @@ var boardWrap = UI.el('div', { class: 'mz__board-wrap' }, [canvas]);
   function switchDiff(id) {
     if (!DIFF_BY_ID[id]) return;
     if (id === state.diffId && !state.over) return;
+    if (!state.over && state.maze) saveState();
     stopDemo();
     stopTicker();
     var loaded = loadState(id);
@@ -649,8 +661,7 @@ var boardWrap = UI.el('div', { class: 'mz__board-wrap' }, [canvas]);
 
     if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
       e.preventDefault();
-      __openPauseOverlay();
-
+      setPaused(!state.paused);
       return;
     }
 

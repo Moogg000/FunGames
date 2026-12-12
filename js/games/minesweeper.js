@@ -55,10 +55,6 @@
 
   function showOverlay(options) { page.showModal(options); }
   function hideOverlay() { page.hideModal(); }
-  function __openPauseOverlay() {
-    if (page.isPauseModalOpen()) { page.closePauseModal(); return; }
-    page.showPauseModal({ icon: '⏸️', title: '已暂停', text: '按 P 或点击「继续」回到游戏。', actionLabel: '继续', onAction: page.closePauseModal });
-  };
 
   /* ---------- DOM ---------- */
 
@@ -202,6 +198,7 @@ var stage = UI.el('div', { class: 'ms-stage' }, [boardScroll]);
     });
 
     stopTimer();
+    discardSave();
     hideOverlay();
     timeEl.textContent = UI.formatTime(0);
     minesLeftEl.textContent = String(state.mines);
@@ -254,7 +251,10 @@ var stage = UI.el('div', { class: 'ms-stage' }, [boardScroll]);
     var total = diff.rows * diff.cols;
     if (!Array.isArray(d.grid) || d.grid.length !== total) return false;
     for (var i = 0; i < d.grid.length; i++) {
-      if (!Array.isArray(d.grid[i]) || d.grid[i].length !== 4) return false;
+      var cell = d.grid[i];
+      if (!Array.isArray(cell) || cell.length !== 4) return false;
+      var adj = cell[3] | 0;
+      if (adj < 0 || adj > 8) return false;
     }
 
     state.difficulty = diff;
@@ -265,13 +265,19 @@ var stage = UI.el('div', { class: 'ms-stage' }, [boardScroll]);
     state.firstClick = !!d.firstClick;
     state.over = false;
     state.won = false;
-    state.flags = typeof d.flags === 'number' ? d.flags : 0;
-    state.opened = typeof d.opened === 'number' ? d.opened : 0;
-    state.seconds = typeof d.seconds === 'number' ? d.seconds : 0;
     state.flagMode = false;
+    var openedCount = 0;
+    var flagCount = 0;
     state.grid = d.grid.map(function (g) {
-      return { mine: !!g[0], open: !!g[1], flag: !!g[2], adj: g[3] | 0 };
+      var open = !!g[1];
+      var flag = !open && !!g[2];
+      if (open) openedCount++;
+      if (flag) flagCount++;
+      return { mine: !!g[0], open: open, flag: flag, adj: g[3] | 0 };
     });
+    state.flags = flagCount;
+    state.opened = openedCount;
+    state.seconds = typeof d.seconds === 'number' && d.seconds >= 0 ? Math.floor(d.seconds) : 0;
 
     flagModeBtn.setAttribute('aria-pressed', 'false');
     Object.keys(diffButtons).forEach(function (id) {
@@ -283,7 +289,7 @@ var stage = UI.el('div', { class: 'ms-stage' }, [boardScroll]);
     page.beginRun();
     page.renderBest(page.getBest());
 
-    minesLeftEl.textContent = String(Math.max(0, state.mines - state.flags));
+    minesLeftEl.textContent = String(state.mines - state.flags);
     // 还没首击就还没起表；否则从存档的秒数继续计时。
     if (!state.firstClick) startTimer(state.seconds);
 

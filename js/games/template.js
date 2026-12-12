@@ -47,14 +47,10 @@
       }
       // lowerIsBetter: true   // 计时类纪录请打开这一行
     }
-  })
+  });
 
   function showOverlay(options) { page.showModal(options); }
   function hideOverlay() { page.hideModal(); }
-  function __openPauseOverlay() {
-    if (page.isPauseModalOpen()) { page.closePauseModal(); return; }
-    page.showPauseModal({ icon: '⏸️', title: '已暂停', text: '按 P 或点击「继续」回到游戏。', actionLabel: '继续', onAction: page.closePauseModal });
-  };
 
   /* 2. 你的界面 --------------------------------------------------------------
    * 在 page.main 里搭建游戏。可以用 UI.el(tag, props, children) 简化代码，
@@ -68,7 +64,7 @@
     UI.el('h2', { class: 'panel__title', text: '我的游戏' }),
     statusEl,
     UI.el('p', { class: 'panel__hint' }, [
-      '在这里写上玩法规则和的操作说明（键盘、触屏和鼠标）。'
+      '在这里写上玩法规则和操作说明（键盘、触屏和鼠标）。'
     ])
   ]);
 

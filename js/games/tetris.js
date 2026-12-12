@@ -74,9 +74,15 @@
   function showOverlay(options) { page.showModal(options); }
   function hideOverlay() { page.hideModal(); }
   function __openPauseOverlay() {
-    if (page.isPauseModalOpen()) { page.closePauseModal(); return; }
-    page.showPauseModal({ icon: '⏸️', title: '已暂停', text: '按 P 或点击「继续」回到游戏。', actionLabel: '继续', onAction: page.closePauseModal });
-  };
+    page.showPauseModal({
+      icon: '⏸️',
+      title: '已暂停',
+      text: '按 P 或点击「继续」回到游戏。',
+      actionLabel: '继续',
+      onAction: function () { setPaused(false); },
+      onClose: function () { setPaused(false); }
+    });
+  }
 
   /* ---------- DOM ---------- */
 
@@ -89,7 +95,9 @@
     type: 'button',
     text: '⏸ 暂停'
   });
-  pauseBtn.addEventListener('click', __openPauseOverlay);
+  pauseBtn.addEventListener('click', function () {
+    setPaused(!state.paused);
+  });
 
   var panel = UI.el('section', { class: 'panel' }, [
     UI.el('div', { class: 'stat-row' }, [
@@ -271,6 +279,7 @@ var stage = UI.el('div', { class: 'tetris__stage' }, [board]);
   function load() {
     var data = Storage.get(STATE_KEY, null);
     if (!data || typeof data !== 'object') return false;
+    if (data.over) return false;
     if (!validGrid(data.grid)) return false;
     if (!validPiece(data.piece, data.grid)) return false;
     if (typeof data.next !== 'number' || data.next < 0 || data.next >= SHAPES.length) return false;
@@ -413,7 +422,7 @@ var stage = UI.el('div', { class: 'tetris__stage' }, [board]);
     state.paused = false;
     stopLoop();
     paint();
-    save();
+    Storage.remove(STATE_KEY);
 
     showGameOver();
     page.toast('游戏结束，得分 ' + state.score.toLocaleString('zh-CN'));
@@ -457,7 +466,6 @@ var stage = UI.el('div', { class: 'tetris__stage' }, [board]);
       updateStats();
       paint();
       save();
-      __openPauseOverlay();
     } else {
       lockPiece();
     }
@@ -652,8 +660,8 @@ var stage = UI.el('div', { class: 'tetris__stage' }, [board]);
 
     if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
       e.preventDefault();
-      __openPauseOverlay();
-
+      setPaused(!state.paused);
+      return;
     }
   });
 

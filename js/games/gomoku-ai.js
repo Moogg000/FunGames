@@ -8,7 +8,7 @@
  *           「AI 下在这里的得分（进攻） + 对手下在这里的得分（防守）× 权重」，
  *           再加上少量随机扰动，取综合分最高者。
  *   困难 —— Minimax 博弈树 + Alpha-Beta 剪枝，迭代加深（受时间预算约束），
- *           配合置换表（加法 Zobrist 哈希）与着法排序。
+ *           配合置换表（双分量异或 Zobrist 哈希）与着法排序。
  *
  * 评估函数：把棋盘上所有「连续 5 格」的窗口按形状打分（活四 / 冲四 / 活三 /
  * 眠三 / 活二 …），AI 的形状分减去对手形状分即棋盘分。搜索时用增量方式维护
@@ -103,7 +103,7 @@
   })();
 
   /* ------------------------------------------------------------------ *
-   *  加法 Zobrist 哈希（用于置换表）。用确定性的 PRNG，结果可复现。
+   *  双分量异或 Zobrist 哈希（用于置换表）。用确定性的 PRNG，结果可复现。
    * ------------------------------------------------------------------ */
 
   /*
@@ -140,7 +140,7 @@
     for (var i = 0; i < CELL_COUNT; i++) {
       var v = board[i];
       if (v !== EMPTY) {
-        var j = i * 2 + v;
+        var j = i * 2 + (v - 1);
         h1 ^= Z1[j];
         h2 ^= Z2[j];
       }
@@ -463,9 +463,7 @@
     if (!moves.length) return 0; // 棋盘已满：平局
 
     var entry = ctx.tt ? ctx.tt.get(hash) : null;
-    var ttBest = -1;
     if (entry && entry.depth >= depth) {
-      ttBest = entry.best;
       if (entry.flag === TT_EXACT) return entry.score;
       if (entry.flag === TT_LOWER && entry.score > alpha) alpha = entry.score;
       else if (entry.flag === TT_UPPER && entry.score < beta) beta = entry.score;
@@ -480,7 +478,7 @@
 
     for (i = 0; i < moves.length; i++) {
       idx = moves[i];
-      j = idx * 2 + player;
+      j = idx * 2 + (player - 1);
       childH1 = h1 ^ Z1[j];
       childH2 = h2 ^ Z2[j];
       applyMove(board, idx, player, scores);
@@ -528,7 +526,7 @@
 
     for (i = 0; i < moves.length; i++) {
       idx = moves[i];
-      var j = idx * 2 + AI;
+      var j = idx * 2 + (AI - 1);
       applyMove(board, idx, AI, scores);
       value = search(board, depth - 1, alpha, Infinity, false, idx, scores, ctx,
         h1 ^ Z1[j], h2 ^ Z2[j]);

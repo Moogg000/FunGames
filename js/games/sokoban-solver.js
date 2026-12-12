@@ -108,7 +108,7 @@
       if (c < w - 1)    { var rr = cur + 1; if (!st.walls[rr] && nearest[rr] === Infinity) { nearest[rr] = d; queue.push(rr); } }
     }
 
-    // 死角：不在目标上，且上下皆墙或左右皆墙
+    // 死角：不在目标上，且在竖直方向与水平方向各自至少有一侧被墙挡住（无法沿任一轴推动）
     var dead = new Array(n).fill(false);
     for (r = 0; r < h; r++) {
       for (c = 0; c < w; c++) {
@@ -118,7 +118,7 @@
         var down = r === h - 1 || st.walls[idx + w];
         var left = c === 0 || st.walls[idx - 1];
         var right = c === w - 1 || st.walls[idx + 1];
-        if ((up && down) || (left && right)) dead[idx] = true;
+        if ((up || down) && (left || right)) dead[idx] = true;
       }
     }
 

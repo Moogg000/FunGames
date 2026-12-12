@@ -34,13 +34,16 @@
   }
 
   function get(key, fallback) {
+    var k = namespaced(key);
     var raw = null;
-    try {
-      raw = available
-        ? global.localStorage.getItem(namespaced(key))
-        : memory.get(namespaced(key));
-    } catch (err) {
-      return fallback;
+    if (memory.has(k)) {
+      raw = memory.get(k);
+    } else if (available) {
+      try {
+        raw = global.localStorage.getItem(k);
+      } catch (err) {
+        return fallback;
+      }
     }
     if (raw === null || raw === undefined) return fallback;
     try {
@@ -51,6 +54,7 @@
   }
 
   function set(key, value) {
+    var k = namespaced(key);
     var raw;
     try {
       raw = JSON.stringify(value);
@@ -59,15 +63,16 @@
     }
     try {
       if (available) {
-        global.localStorage.setItem(namespaced(key), raw);
+        global.localStorage.setItem(k, raw);
+        memory.delete(k);
       } else {
-        memory.set(namespaced(key), raw);
+        memory.set(k, raw);
       }
       return true;
     } catch (err) {
       // Quota exceeded or storage disabled mid-session: keep the value in
       // memory so the current game does not break.
-      memory.set(namespaced(key), raw);
+      memory.set(k, raw);
       return false;
     }
   }

@@ -157,9 +157,15 @@
   function showOverlay(options) { page.showModal(options); }
   function hideOverlay() { page.hideModal(); }
   function __openPauseOverlay() {
-    if (page.isPauseModalOpen()) { page.closePauseModal(); return; }
-    page.showPauseModal({ icon: '⏸️', title: '已暂停', text: '按 P 或点击「继续」回到游戏。', actionLabel: '继续', onAction: page.closePauseModal });
-  };
+    page.showPauseModal({
+      icon: '⏸️',
+      title: '已暂停',
+      text: '按 P 或点击「继续」回到游戏。',
+      actionLabel: '继续',
+      onAction: function () { setPaused(false); },
+      onClose: function () { setPaused(false); }
+    });
+  }
 
   var timeEl = UI.el('strong', { text: '0:00.0' });
   var levelEl = UI.el('strong', { text: '1' });
@@ -178,7 +184,9 @@
   var pauseBtn = UI.el('button', {
     class: 'btn btn--ghost', type: 'button', text: '⏸ 暂停'
   });
-  pauseBtn.addEventListener('click', __openPauseOverlay);
+  pauseBtn.addEventListener('click', function () {
+    setPaused(!state.paused);
+  });
 
   var replayBtn = UI.el('button', {
     class: 'btn btn--ghost', type: 'button', text: '↺ 重玩'
@@ -372,7 +380,7 @@ var boardWrap = UI.el('div', { class: 'skb__board-wrap' }, [board]);
 
   /* ---------- 关卡流程 ---------- */
 
-  function startLevel(index) {
+  function startLevel(index, prevUsedHint) {
     var lvl = LEVELS[index];
     if (!lvl) return;
     if (state.advanceTimer !== null) {
@@ -393,18 +401,17 @@ var boardWrap = UI.el('div', { class: 'skb__board-wrap' }, [board]);
     state.startedAt = 0;
     state.over = false;
     state.paused = false;
-    var tainted = state.usedHint;   // 进入新关前记录：本关是否用过提示 / 演示
+    var tainted = prevUsedHint !== undefined ? !!prevUsedHint : state.usedHint;   // 进入新关前记录：上一关是否用过提示 / 演示
     state.usedHint = false;
     state.hintPush = null;
     pauseBtn.textContent = '⏸ 暂停';
 
+    page.beginRun();
     var reached = index + 1;
     if (!tainted && reached > state.maxLevel) {
       state.maxLevel = reached;
       page.setBest(reached);
     }
-
-    page.beginRun();
     page.renderBest(page.getBest());
 
     hideOverlay();
@@ -438,7 +445,7 @@ var boardWrap = UI.el('div', { class: 'skb__board-wrap' }, [board]);
     }
 
     // 棋盘已到终态，无法原样恢复：记「续玩点」，下次从下一关继续
-    Storage.set(SAVE_KEY, { v: 1, resumeAfter: state.level });
+    Storage.set(SAVE_KEY, { v: 1, resumeAfter: state.level, usedHint: !!state.usedHint });
 
     var best = Storage.get(bestKey(state.level), null);
     var lines = [
@@ -690,7 +697,7 @@ var boardWrap = UI.el('div', { class: 'skb__board-wrap' }, [board]);
     if (typeof d.resumeAfter === 'number') {
       var next = d.resumeAfter + 1;
       if (next < 0 || next >= LEVELS.length) return false;
-      startLevel(next);
+      startLevel(next, !!d.usedHint);
       return true;
     }
 

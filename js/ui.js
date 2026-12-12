@@ -121,9 +121,9 @@
         });
         modalOverlay.addEventListener('click', function (e) {
           if (e.target !== modalOverlay) return;
-          closePauseModal();
+          dismissPauseModal();
         });
-        var host = global.document.querySelector('.ms-stage, .bk__stage, .gomoku__stage, .kp__stage, .mz__stage, .snake__stage, .skb__stage, .sdk__stage, .tetris__stage, .ttt__stage') || resultPanelHost.parentNode || root;
+        var host = global.document.querySelector('[data-stage], .ms-stage, .bk__stage, .gomoku__stage, .kp__stage, .mz__stage, .snake__stage, .skb__stage, .sdk__stage, .tetris__stage, .ttt__stage, .g2048__stage') || main || root;
         host.appendChild(modalOverlay);
       }
 
@@ -158,6 +158,16 @@
       }
     }
 
+    function dismissPauseModal() {
+      if (!modalOpen) return;
+      var opts = lastModalOptions;
+      if (opts && typeof opts.onClose === 'function') {
+        opts.onClose();
+        return;
+      }
+      closePauseModal();
+    }
+
     function isPauseModalOpen() { return modalOpen; }
     function getLastModalOptions() { return lastModalOptions; }
 
@@ -182,10 +192,16 @@
     global.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
         if (modalOpen) {
-          closePauseModal();
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          dismissPauseModal();
           return;
         }
-        if (document.getElementById('result-panel')) hideResultPanel();
+        if (document.getElementById('result-panel')) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          hideResultPanel();
+        }
         return;
       }
       if (e.key !== ' ' || e.code !== 'Space') return;
@@ -193,12 +209,14 @@
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON' || tag === 'A') return;
       if (document.getElementById('result-panel')) {
         e.preventDefault();
+        e.stopImmediatePropagation();
         var rp = document.getElementById('result-primary');
         if (rp) rp.click();
         return;
       }
       if (modalOpen && lastModalOptions && lastModalOptions.onAction) {
         e.preventDefault();
+        e.stopImmediatePropagation();
         lastModalOptions.onAction();
       }
     });
@@ -450,32 +468,42 @@
       }
     }
 
-    node.addEventListener('touchstart', function (e) {
+    function onTouchStart(e) {
       if (e.touches.length !== 1) return;
       down(e.touches[0].clientX, e.touches[0].clientY);
-    }, { passive: true });
-
-    node.addEventListener('touchend', function (e) {
+    }
+    function onTouchEnd(e) {
       var t = e.changedTouches[0];
       up(t.clientX, t.clientY);
-    }, { passive: true });
-
-    node.addEventListener('touchcancel', function () {
+    }
+    function onTouchCancel() {
       tracking = false;
-    }, { passive: true });
-
-    // Mouse drag support (handy on desktop / hybrid devices).
-    node.addEventListener('mousedown', function (e) {
+    }
+    var activeMouseUp = null;
+    function onMouseDown(e) {
       down(e.clientX, e.clientY);
-      function mouseUp(ev) {
+      activeMouseUp = function (ev) {
         up(ev.clientX, ev.clientY);
-        document.removeEventListener('mouseup', mouseUp);
-      }
-      document.addEventListener('mouseup', mouseUp);
-    });
+        document.removeEventListener('mouseup', activeMouseUp);
+        activeMouseUp = null;
+      };
+      document.addEventListener('mouseup', activeMouseUp);
+    }
+    node.addEventListener('touchstart', onTouchStart, { passive: true });
+    node.addEventListener('touchend', onTouchEnd, { passive: true });
+    node.addEventListener('touchcancel', onTouchCancel, { passive: true });
+    // Mouse drag support (handy on desktop / hybrid devices).
+    node.addEventListener('mousedown', onMouseDown);
 
     return function () {
-      node.removeEventListener('touchstart', function () {});
+      node.removeEventListener('touchstart', onTouchStart);
+      node.removeEventListener('touchend', onTouchEnd);
+      node.removeEventListener('touchcancel', onTouchCancel);
+      node.removeEventListener('mousedown', onMouseDown);
+      if (activeMouseUp) {
+        document.removeEventListener('mouseup', activeMouseUp);
+        activeMouseUp = null;
+      }
     };
   }
 

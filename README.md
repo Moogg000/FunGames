@@ -1,5 +1,9 @@
 # 🎮 FunGames
 
+[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](LICENSE)
+
+本项目采用 [MIT + No Capture License 1.1（MITNC-1.1）](LICENSE)。这是一份**源码可用、但并非 OSI 开源许可证**的许可证：除「被排除方」外，允许自由使用、复制、修改、发布、分发、再授权及销售；所有文本与数据挖掘权利均保留。完整定义、例外情形与免责声明以 [`LICENSE`](LICENSE) 为准。
+
 一个纯前端的 HTML5 小游戏合集：无构建步骤、无框架、无第三方依赖，只有 HTML / CSS / 原生 JavaScript，推到 GitHub Pages 就能玩。
 
 **内置 11 款游戏，全部支持触屏 / 鼠标 / 键盘、本地存档、深浅色主题。**
@@ -318,3 +322,11 @@ FunGamesUI.formatTime(75);  // -> "1:15"
 
 **为什么 `.preview-server.js` 是隐藏文件？**
 它只是本地开发工具，GitHub Pages 直接托管静态文件、不会执行它，所以不影响部署。
+
+---
+
+## 📄 许可证
+
+本项目以 [MITNC-1.1](LICENSE) 发布，SPDX 标识符为 `LicenseRef-MITNC-1.1`。`NC` 代表 **No Capture**，并非 Creative Commons 的“非商业”限制：非被排除方可进行商业使用、创建分支及再销售。
+
+许可证要求在每份副本或实质性部分中保留版权声明、完整许可证文本与 SPDX 标识；衍生的 Covered Artifacts 在再分发或再授权时仍受该许可证约束。MITNC-1.1 对符合其第 2 节定义的被排除方不授予权利，并明确保留文本与数据挖掘权利。请在使用、再分发或将项目用于 AI 相关流程前阅读完整 [LICENSE](LICENSE)。
